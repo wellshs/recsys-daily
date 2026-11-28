@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the Shooting in the Dark Method Dominates Recommender Systems Practice</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-11-29</span></div>
+<div class="callout">원문 안내: RecSys 2024 Industry 트랙에 실린 것은 토크 초록(ACM DL은 403, Semantic Scholar openAccessPdf: CLOSED)입니다. 이 페이지는 같은 토크의 ECML-PKDD 2024 Industry 초록 PDF와, 초록이 "토크는 이 논문을 그대로 따른다"고 밝힌 저자의 arXiv 포지션 페이퍼(2402.02152v2)의 전문을 바탕으로 썼습니다. 섹션 구조는 arXiv 판을 따릅니다.</div>
+
+<h1>Why the Shooting in the Dark Method Dominates Recommender Systems Practice</h1>
+<p class="meta">David Rohde (Criteo AI Lab) · RecSys 2024 Industry 트랙(토크)</p>
+<div class="chips"><span>2024</span><span>Criteo</span><span>Position Paper</span><span>A/B Testing</span><span>Contextual Bandit</span><span>Off-Policy Estimation</span><span>Bayesian Decision Theory</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3640457.3688029">10.1145/3640457.3688029</a> · arXiv(확장판): <a href="https://arxiv.org/abs/2402.02152">2402.02152</a> · PDF: <a href="https://arxiv.org/pdf/2402.02152">arXiv PDF</a> · 토크 초록: <a href="https://ecmlpkdd-storage.s3.eu-central-1.amazonaws.com/2024/industry_track_papers/1581_WhyShootingInTheDarkMethodDominatesRecommenderSystemsPractice.pdf">ECML-PKDD 2024</a> · 수상: 없음 · 읽기 예상 12분</p>
+
+<h2>3분 요약</h2>
+<h3>한 문장 핵심</h3>
+<p>현업 추천은 A/B 테스트라는 엄밀한 측정 도구가 있는데도, 테스트할 후보 "B"는 실제 성과가 아닌 대리 지표(proxy)로 만듭니다. 저자는 이 "어둠 속 사격(shooting in the dark)"이 지배적인 이유를 해명합니다. 그리고 딥러닝 도구를 "깊게 쌓는" 데가 아니라 맞춤형 확률 모델과 변분 베이즈 추론에 쓰면 보상을 직접 최적화하는 추천이 가능하다고 주장합니다.</p>
+<h3>풀려는 문제</h3>
+<p>A/B 테스트는 두 정책 중 어느 쪽이 나은지 알려 주지만, 다음에 무엇을 테스트할지는 알려 주지 않습니다. 그래서 실무에서는 협업 필터링 유사도나 BPR 같은 대리 목적함수를 최적화한 모델을 올려 보고, A/B 결과로 성패를 확인합니다. 새 대리 지표가 이전 것보다 실제 성과와 더 잘 상관하는지 오프라인에서 판별할 원리가 없습니다. 저자는 이것을 학계가 실무를 제대로 돕지 못하는 지점으로 봅니다.</p>
+<h3>방법의 핵심 아이디어</h3>
+<p>먼저 사용자 타임라인 전체를 다루는 베이지안 결정이론 틀을 세웁니다. 그다음 이를 attribution 휴리스틱으로 contextual bandit으로 축소하면, 학습은 회귀 문제가 되고 의사결정은 argmax가 됩니다. 여기까지는 쉬워 보이지만 문맥×행동 교호작용의 차원이 거대하고 효과 크기는 작습니다. 그래서 보상 신호만으로는 우도(likelihood)가 대부분의 파라미터 공간에서 평평합니다.</p>
+<p>해법은 두 가지입니다. 하나는 슬레이트·클릭 위치 같은 보상 외 정보까지 쓰는 맞춤형 우도 모델입니다. 다른 하나는 협업 필터링·콘텐츠 신호를 사전분포(prior)로 넣는 변분 베이즈 추론입니다. 데이터가 많은 곳에서는 우도가, 없는 곳에서는 prior가 판단을 이끕니다.</p>
+<h3>주요 결과</h3>
+<p>실험 논문이 아니라 포지션 페이퍼이므로 벤치마크 수치는 없습니다. 대신 사고 실험 하나가 핵심 근거 역할을 합니다. 주제 1,000개, 아이템 1,000개, CTR 0.9% 대 0.1%인 장난감 문제에서도 모든 문맥-행동 쌍을 구분하려면 무작위 로깅으로 1억 건, ε-greedy(탐색 1%) 로깅으로 100억 건의 기록이 필요하다고 계산합니다. 이 밖에 "인과추론은 그냥 추론이다", "IPS 기반 OPE와 attribution 공리화는 방향이 틀렸다" 같은 강한 의견을 제시합니다.</p>
+<h3>한계와 남는 질문</h3>
+<p>제안하는 베이지안 접근이 실제로 A/B 성과를 개선한다는 실증은 이 글 안에 없고, 저자의 이전 연구(BLOB, Probabilistic Rank and Reward 등)로 넘깁니다. IPS 계열을 사실상 기각하는 입장은 학계 다수의 견해와 다릅니다. 또 prior가 잘못 설정되면 결국 "대리 지표에 의존하는" 문제가 prior 쪽으로 옮겨 가는 것 아니냐는 질문이 남습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<h3>1. 서론: 측정은 엄밀한데 제안은 휴리스틱</h3>
+<p>저자는 A/B 테스트를 의학의 무작위 대조 시험(RCT)에 비유하며 그 가치를 인정합니다. 사용자를 무작위로 나누면, 관측된 차이를 정책 차이 탓으로 돌리는 데 필요한 가정이 매우 적습니다. 다만 추천에서는 "약 vs 위약"과 달리 비교 대상이 복잡한 상호작용 시스템이라는 점이 다릅니다.</p>
+<p>A/B 테스트가 기대는 가정으로 정상성(stationarity)과 SUTVA를 듭니다. SUTVA 위반의 대표 예는 한 사람이 여러 계정·기기로 A와 B를 모두 경험하는 경우입니다. 저자는 이때 A와 B의 차이가 대체로 과소추정된다고 지적합니다. 좋은 실험 설계는 사용자 추적을 정확히 해서 이 문제를 줄여야 합니다.</p>
+<p>문제는 그다음입니다. A/B 테스트가 정착한 2000년대 이후 보상 최적화 추천의 진보는 사실상 멈췄습니다. 새 후보는 사용자-아이템 또는 아이템-아이템 "거리"를 다른 데이터(협업 필터링, 콘텐츠)로 정의하고 최적화해서 만듭니다. 그 거리가 실제 성과와 들어맞을지는 A/B를 돌려 봐야 압니다. 이것이 제목의 "어둠 속 사격"입니다.</p>
+
+<h3>2. 사용자 타임라인에서 A/B 결과까지</h3>
+<p>저자는 강화학습의 MDP보다 일반적인 베이지안 결정이론 틀을 처음부터 세웁니다. 사용자 \(u\)는 초기 상태 \(S_0\)에서 시작합니다. 결정 시점마다 정책 \(f_t(\cdot)\)가 지금까지의 상태를 보고 행동 \(A_t\)(추천)를 정하고, 다음 상태 \(S_t\)는 이전 상태와 행동에 따라 확률적으로 생성됩니다. 정책이 주어졌을 때 궤적 전체의 결합분포는 다음처럼 곱으로 분해됩니다.</p>
+<p>\[ P(S_{0:T}\mid A_{1:T}=f_{1:T}(\cdot)) = \prod_u P(S_0=s_0^u\mid\theta_0)\prod_{t=1}^{T} P\big(S_t=s_t^u \mid A_{1:t}=f_{1:t}(s_{0:t-1}),\, S_{0:t-1}=s^u_{0:t-1},\, \theta_t\big) \]</p>
+<p>\(\theta_t\)는 \(t\)번째 전이 분포의 파라미터이고 \(T\)는 사용자마다 다를 수 있는 타임라인 길이입니다. 사후분포 \(P(\theta\mid D)\)는 prior에 같은 형태의 우도를 곱하되, 정책 대신 실제로 전달된 행동 \(a_{1:T}\)를 넣어 얻습니다. 두 정책이 일부 상태에서 같은 행동을 낸다면, 한 정책으로 모은 데이터가 다른 정책에 대한 정보도 담게 된다는 점이 이 차이에서 나옵니다.</p>
+<p>효용함수 \(U(s_{0:T})\)를 정하면 최적 정책은 예측분포 아래 기대효용을 최대화하는 정책입니다.</p>
+<p>\[ f^*_{1:T}(\cdot)=\arg\max_{f_{1:T}(\cdot)} \int U(s_{0:T})\, P(S_{0:T}=s_{0:T}\mid A_{1:T}=f_{1:T}(\cdot), D)\, ds_{0:T} \]</p>
+<p>원리는 단순하지만 구현은 사실상 시도된 적이 없다고 저자는 봅니다. 결정적(deterministic) 로깅 정책 아래서는 상태와 행동이 고정된 대응을 이뤄 파라미터가 식별되지 않습니다. 무작위화는 이를 "약간만" 완화합니다. 시퀀스가 깊어질수록 조건부 집합의 크기가 곱으로 불어나서 \(\theta_T\)에 대한 우도는 균일 탐색에서도 집중되지 않습니다. 베이지안 관점에서 유일한 출구는 빈약한 우도를 prior 정보로 보강하는 것입니다.</p>
+<p>A/B 테스트는 이 틀에서 보면 "조건부화하기 전에 주변화하는" 일, 즉 궤적의 세부를 모두 버리고 정책별 효용 분포 \(P(U\mid f^A)\)만 보는 일입니다. 오차 분석은 쉬워지지만 개별 상태에서 어떤 행동이 좋은지에 관한 정보는 사라집니다. 그래서 A/B 결과만으로는 새 정책 \(f^C\)를 제안할 수 없습니다.</p>
+
+<h3>3. Contextual Bandit으로의 축소</h3>
+<p>\(T=1\)인 특수한 경우가 contextual bandit입니다. 핵심 모델 \(P(S_1\mid S_0,A_1)\)는 결국 회귀 문제이고, 효용 \(v\)를 직접 회귀하면 \(E[v\mid S_0=s_0, A_1=a_1,\theta_1]\)를 추정하는 표준 지도학습이 됩니다. 최적 행동은 이 기대값의 argmax입니다. 다만 \(s_1\)에 담긴 보상 외 정보는 버려집니다.</p>
+<p>실제 시스템은 \(T&gt;1\)이므로 저자는 bandit 틀을 끼워 맞추는 두 방법을 소개합니다.</p>
+<p><b>Meta-Policy</b>: 정책 자체를 행동으로 보고 초기 상태 \(s_0\)에 조건부화합니다. A/B 테스트 후에 "어떤 사용자군에는 A, 어떤 사용자군에는 B"를 고르는 방식입니다. 가정이 적어 A/B만큼 견고할 수 있지만, 탐색 가능한 정책 수가 몇 개뿐이고 개인화는 \(s_0\)에만 의존합니다. 하위 집단별 차이는 전체 차이보다 오차도 훨씬 큽니다.</p>
+<p><b>Attribution</b>: 효용을 시점별 가치의 합 \(U=\sum_i v(s_i)\)로 두고, 각 시점의 결과가 그 시점 행동과 초기 상태에만 의존한다고 가정합니다.</p>
+<p>\[ P(S_r=s_r\mid A_{1:r},S_{0:r-1}) = P(S_r=s_r\mid A_r=a_r, S_0=s_0)\quad \forall r \]</p>
+<p>즉 관심사는 \(s_0\)에 모두 들어 있고, 이후 상태는 추천에 대한 반응일 뿐 새 관심 정보를 담지 않는다는 가정입니다. 그 대가로 사용자 \(u\)의 모든 결정 시점 \(T_u\)개가 각각 bandit 표본이 되어 데이터가 늘어납니다. 클릭처럼 보상과 추천이 밀접한 지표에는 잘 맞습니다. 반면 매출이나 시청 시간처럼 특정 추천에 "속하지" 않는 장기 지표에는 잘 맞지 않습니다.</p>
+<p>저자는 attribution을 쓰자면서도 "올바른" attribution을 공리화하려는 시도(Shapley 기반 등)는 거부합니다. Pauli의 말을 빌려 attribution은 "틀렸다고 할 수조차 없다(not even wrong)"고 표현합니다. 한 시퀀스와 행동 하나만 바꾼 반사실 시퀀스를 반복 관측할 수 없으므로, 결과를 특정 원인에 확정적으로 귀속하는 일 자체가 정식화되지 않는다는 이유입니다. attribution은 어디까지나 실용적 근사로만 쓰자는 입장입니다.</p>
+<p>강화학습 기반 추천(Top-K off-policy correction 등)에 대해서도 비판적입니다. 이런 방법은 식 2의 모델링·추론 단계를 건너뛰고, 실트래픽에서 직접 학습하거나(이는 A/B 테스트의 변형) 훨씬 단순한 상황에서도 나쁘게 동작하는 off-policy 추정량을 씁니다. 저자는 순차 전략 간 차이를 오프라인으로 구분할 만큼 정확히 추정하는 일은 정보를 다 써도 "터무니없이 야심 찬" 목표라고 봅니다.</p>
+
+<h3>4. 회귀로 bandit을 풀 때의 어려움</h3>
+<h3>4.1 추정은 (실현 불가능할 만큼) 어렵다</h3>
+<p>여기서 이 글의 중심 논증이 나옵니다. 주제가 1,000개인 문맥 \(S_0\), 아이템 1,000개, 클릭 여부 \(S_1\)로 이뤄진 장난감 문제를 가정합니다. 문맥마다 정확히 하나의 행동만 CTR 0.9%이고 나머지는 0.1%입니다. 최선 행동과 다른 행동의 차이 표준오차를 ±0.1%로 줄이려면 문맥-행동 쌍마다 10만 건의 관측이 필요하다고 저자는 계산합니다.</p>
+<p>그 결과 무작위 로깅에서도 \(10^8\)건(1억 건)이 필요하고, 99%는 기존 최선 행동을 고르고 1%만 탐색하는 ε-greedy 로깅이면 100억 건으로 늘어난다고 합니다. 실제 시스템은 카탈로그가 훨씬 크고 여러 아이템을 한 번에 보여 주는 슬레이트 때문에 행동 공간이 조합적으로 폭발하므로, 이 숫자에 다시 아주 큰 수가 곱해집니다. (참고: 본문의 쌍 개수 표기와 1,000×1,000 설정 사이에 자릿수가 어긋나는 부분이 있습니다. 정확한 값보다는 "장난감 문제에서도 데이터 규모가 감당 불가능하다"는 메시지로 읽는 편이 맞습니다.)</p>
+<p>결론적으로 bandit을 회귀로 환원한 것은 "피루스의 승리"입니다. 보상 신호는 가장 귀중하지만, 그것만으로 모든 문맥-행동 조합을 추정하려는 것은 헛수고라고 저자는 말합니다.</p>
+<h3>4.2 인과추론은 사소하다</h3>
+<p>좋은 소식도 있습니다. 저자는 베이지안 결정이론 관점에서 "인과추론은 그냥 추론"이라고 주장합니다. do-calculus나 Rubin 인과모형 같은 별도 장치 없이 회귀(back-door 조정)만으로 올바른 인과 결론을 얻을 수 있다는 것입니다. 관측되지 않은 교란은 처치 배정과 반응을 동시에 결정하는 미관측 변수가 있을 때만 생깁니다. 그런데 프로덕션 시스템은 관측된 변수만으로 추천을 배정하므로 원칙적으로 이런 교란이 생길 수 없습니다.</p>
+<p>단, 나쁜 엔지니어링 관행이 교란을 스스로 만든다고 경고합니다. 첫째 사례는 로깅 정책 \(\pi(a\mid s'_0)\)가 쓰던 피처 일부를 새 모델에서 뺀 경우입니다. 이때 전달된 행동이 빠진 정보를 간접적으로 담아 비인과적 상관을 만듭니다. 다만 보통 최근 데이터로 재학습하므로 시간이 지나면 사라집니다.</p>
+<p>둘째 사례는 팀별로 피처를 따로 튜닝한 클릭 모델 \(P(C=1\mid s'_0,a)\)과 구매 모델 \(P(B=1\mid s''_0,a,C)\)을 곱해 \(a^*=\arg\max P(B=1\mid s''_0,a,C=1)P(C=1\mid s'_0,a)\)로 행동을 고르는 경우입니다. 행동이 두 피처 집합 모두의 정보를 담게 되므로, 각 모델 입장에서는 상대 모델의 피처가 미관측 교란이 됩니다. 처방은 단순합니다. 모든 계층의 모델이 같은 정보를 보게 하거나, 하나의 end-to-end 모델을 쓰라는 것입니다.</p>
+<h3>4.3 Horvitz-Thompson(IPS) 추정량 비판</h3>
+<p>임의 정책 \(f\)의 가치는 다음과 같습니다.</p>
+<p>\[ V(f)=\int U(s_1)\,P(S_1=s_1\mid A_1=f(s_0),S_0=s_0)\,P(S_0=s_0)\,ds_0\,ds_1 \]</p>
+<p>베이지안 관점에서는 조건부 모델을 세우고 \(s_0\)에 대해서는 과거 표본 평균을 내면 끝입니다. 반면 bandit 문헌 다수는 로깅 정책 \(\pi_0\)를 알고 있다는 전제 아래 IPS 추정량을 씁니다.</p>
+<p>\[ \hat V(f)=\frac{1}{N}\sum_{n=1}^{N}\frac{\mathbb{1}\{a_{1n}=f(s_{0n})\}}{\pi_0(A_1=a_{1n}\mid S_0=s_{0n})}\,U(s_{1n}) \]</p>
+<p>\(N\)은 로그 건수, 지시함수는 로그 행동이 평가 정책의 행동과 일치하는지, 분모는 그 행동을 로깅 정책이 고를 확률(성향점수)입니다. 불편추정량이지만 분산이 매우 큽니다. 그래서 가중치를 자르거나 평활화하는 수많은 보정(clipping, SNIPS, 저자도 참여한 exponential smoothing 등)이 나왔습니다.</p>
+<p>저자의 해석은 이렇습니다. 이런 보정은 결국 기존 정책과 비슷한 새 정책을 선호하게 만듭니다. 기존 정책이 이미 괜찮았다면 성과가 나아 보일 수 있지만, 이는 "의심스러우면 옛 정책 편을 드는" 것일 뿐입니다. 아이템 유사도를 쓰는 최근 OPE(Saito &amp; Joachims 2022 등)는 진일보이지만, 문맥 간·문맥-행동 간 유사도까지 자연스럽게 넣는 베이지안 접근보다 번거롭다고 평합니다.</p>
+<p>저자는 Sims–Wasserman 논쟁(성향점수의 역할을 둘러싼 베이지안 대 빈도주의 논쟁)에서 양쪽 모두에 동의하지 않는다고 밝힙니다. 성향점수 사용이 우도 원리의 조건부성(conditionality) 원칙을 "노골적으로" 위반한다는 것이 이유입니다. 또 IPS 계열은 지도학습 데이터를 bandit으로 바꾼 인공 벤치마크에서만 검증되는데, 그런 벤치마크는 행동 집합이 작고 효과가 커서 실제 추천과 거리가 멀다고 비판합니다.</p>
+
+<h3>5. Shooting in the Dark 방법</h3>
+<p>이런 어려움 앞에서 실무자들이 하는 일은 포기하고 어둠 속에서 쏘는 것입니다. 형식적으로는 실제 상태·행동 로그 \(D\)와 무관할 수도 있는 의사효용(pseudo-utility) \(\tilde U\)를 정하고, 이를 최대화하는 정책을 찾습니다.</p>
+<p>\[ f^*_{1:T}=\arg\max_{f}\ \tilde U(f_{1:T}) \]</p>
+<p>선택지는 두 가지입니다. 하나는 어떤 데이터로 \(\tilde U\)를 정의할지입니다(MovieLens식 협업 필터링의 동시 출현, 언어 모델 기반 유사도 등). 다른 하나는 어떤 최적화 문제로 만들지입니다(BPR 같은 선호 기반 손실 등). 이 선택은 결과에 큰 영향을 주지만, 이론을 버렸으므로 직관으로 고르고 A/B로 확인할 수밖에 없습니다.</p>
+
+<h3>6. 대규모 클릭 모델</h3>
+<p>어둠 속 사격은 후보 생성에 쓰이고, 그 뒤에 해싱 트릭과 최대우도로 학습한 대규모 로지스틱 회귀 랭커가 붙는 경우가 많습니다. 겉보기에는 보상 최적화 모델 같지만 저자는 그렇지 않다고 봅니다. 문맥×행동 교호작용의 대부분에서 우도가 평평하므로 점추정은 사후분포를 제대로 요약하지 못합니다.</p>
+<p>실무는 이를 두 휴리스틱으로 메웁니다. 피처 엔지니어링으로 파라미터 공간을 제한해 보상 신호를 집중시키고, 문맥마다 후보 행동 집합을 줄입니다. direct method가 편향된다는 비판은 바로 이 임시 처방 때문이지 방법 자체의 문제가 아니라는 것이 저자의 주장입니다.</p>
+
+<h3>7. 제안: 딥러닝을 쓰되 깊게 가지는 말 것</h3>
+<p>표준 프로덕션 지도학습 도구는 세 조건을 전제합니다. 결과 \(s_1\)이 스칼라 보상이고, 행동 \(a_1\)이 고정 차원(아이템 하나)이며, 우도가 충분히 집중해 점추정으로 충분하다는 조건입니다. 실제 시스템에서는 셋 다 성립하지 않습니다. 저자는 딥러닝 도구가 이 한계를 깔끔하게 풀 수 있다고 주장합니다.</p>
+<p><b>7.1 모든 정보를 쓰라</b>: 기대보상 \(E[v\mid s_0,a_1]\)만 추정하면 결과에 담긴 선호 정보를 버리게 됩니다. 여러 아이템을 보여 줬을 때 "클릭이 있었다"뿐 아니라 "무엇이 클릭되고 무엇이 안 됐는지"도 정보입니다. 검색의 cascade 모델이 그 예이고, 배너형 추천에는 저자 그룹의 Probabilistic Rank and Reward(PRR) 모델이 맞습니다. PRR은 결과에 보상과 클릭 위치를, 문맥에 관심사와 참여도를, 행동에 슬레이트 전체를 담습니다. 다만 추천 아이템 간 복잡한 상호작용은 없다고 가정합니다. 적절한 우도 모델을 정하면 학습 데이터의 모든 정보가 우도에 담기므로 "어떤 손실이 맞나" 논쟁이 끝난다는 점도 강조합니다.</p>
+<p><b>7.2 변분 베이즈</b>: 해 보지 않은 문맥-행동 조합에 대해 우도는 아무 정보도 주지 않습니다. 최대우도 대신 근사 베이지안 추론을 하면, 정보가 고르지 않은 상황을 자연스럽게 다룰 수 있습니다. 기존 정책이 선호한 행동은 정보가 많고 나머지는 적은 상황입니다. 딥러닝 도구는 (local) re-parameterization trick 덕에 변분 베이즈를 프로덕션에서 쉽게 구현할 수 있게 해 줍니다.</p>
+<p>더 중요한 것은 prior입니다. 어둠 속 사격에서 쓰던 비보상 신호(협업 필터링, 콘텐츠)로 임베딩을 만들어 문맥-문맥, 행동-행동, 문맥-행동 유사도를 나타내고, 이를 행렬 정규(matrix normal) prior로 넣습니다(BLOB, Sakhi et al. 2020). 보상 데이터가 있는 곳에서는 우도가 우선하고, 없는 곳에서는 prior가 최선의 추론을 대신합니다. 대리 지표를 버리는 것이 아니라 prior라는 정당한 자리에 앉히는 것입니다.</p>
+
+<h3>8. 결론</h3>
+<p>저자는 off-policy 추정, 인과추론, attribution에 관한 학계 연구 상당수가 방향을 잘못 잡았다고 평가합니다. 반면 어둠 속 사격은 존중받을 만하다고 봅니다. 원칙적 접근이 마주한 장애물이 그만큼 크기 때문입니다. 하지만 딥러닝 도구가 성숙한 지금 "보상 최적화는 불가능하다"는 반(反)유토피아적 태도는 정당화하기 어려워졌습니다. 맞춤형 모델과 근사 베이지안 추론으로 A/B 성과를 직접 겨냥해 최적화하자는 것이 최종 제안입니다.</p>
+
+<h2>용어·배경 정리</h2>
+<p><b>A/B 테스트와 SUTVA</b>: 사용자를 무작위로 나눠 정책을 비교하는 온라인 대조 실험입니다. SUTVA는 한 집단의 처치가 다른 집단 결과에 영향을 주지 않는다는 가정으로, 다중 계정이나 사용자 간 영향이 있으면 깨집니다.</p>
+<p><b>Contextual bandit</b>: 문맥을 보고 행동 하나를 고른 뒤 그 행동의 보상만 관측하는, 한 단계짜리 의사결정 문제입니다. 순차 효과는 무시하지만 학습이 회귀 문제로 단순해집니다.</p>
+<p><b>Attribution</b>: 사용자 단위로 발생한 보상(구매 등)을 개별 노출·추천 시점에 나눠 귀속하는 일입니다. 순차 문제를 bandit으로 바꾸는 실용적 다리지만, 정답이 정의되지 않는 휴리스틱입니다.</p>
+<p><b>IPS(Horvitz-Thompson) 추정량</b>: 로깅 정책의 선택 확률로 보상을 나눠, 다른 정책의 가치를 불편 추정하는 방법입니다. 성향점수가 작을 때 분산이 폭증해 clipping 같은 보정이 붙습니다.</p>
+<p><b>식별 불가능성(non-identifiability)</b>: 데이터가 파라미터의 서로 다른 값을 구분하지 못하는 상태입니다. 우도가 넓은 영역에서 평평하면 점추정 값은 사실상 임의적이 됩니다.</p>
+<p><b>Back-door 조정</b>: 처치 배정에 쓰인 변수를 모두 조건으로 넣어 회귀하면 인과 효과를 얻을 수 있다는 원리입니다. 추천 시스템은 배정 규칙을 스스로 알기 때문에 원칙적으로 이 조건을 만족시킬 수 있습니다.</p>
+<p><b>조건부성 원칙(conditionality principle)</b>: 추론은 실제로 관측된 데이터에만 의존해야 하고, 일어날 수 있었으나 일어나지 않은 실험 결과에 의존하면 안 된다는 원칙입니다. 우도 원리의 한 축이며, 저자가 IPS를 비판하는 근거입니다.</p>
+<p><b>변분 베이즈와 re-parameterization trick</b>: 사후분포를 단순한 분포족으로 근사하고 ELBO를 최대화하는 방법입니다. 샘플링을 미분 가능한 변환으로 바꾸는 트릭 덕에 일반 딥러닝 프레임워크의 SGD로 학습할 수 있습니다.</p>
+<p><b>Matrix normal prior</b>: 행렬형 파라미터에 행 공분산과 열 공분산을 따로 두는 정규 prior입니다. 문맥 간 유사도와 아이템 간 유사도를 각각 공분산으로 넣어 교호작용 파라미터를 정보 있게 평활화합니다.</p>
+<p><b>Cascade 모델</b>: 사용자가 결과 목록을 위에서부터 훑어 내려가다 마음에 드는 것을 클릭하고 멈춘다고 가정하는 클릭 모델입니다. 클릭 위치에서 선호 정보를 뽑아낼 수 있습니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실) 저자가 말하는 "shooting in the dark method"의 정의로 가장 알맞은 것은? ① A/B 테스트 없이 바로 배포하는 것 ② 실제 성과가 아닌 대리 목적함수로 후보를 만들고 A/B로 성패를 확인하는 것 ③ 무작위 정책으로 탐색하는 것 ④ IPS로 오프라인 평가하는 것
+<details><summary>정답 보기</summary>②. 협업 필터링 유사도·BPR 같은 의사효용 \(\tilde U\)를 최적화해 후보를 만들고, 그 대리 지표가 실제 성과와 맞는지는 A/B 결과로만 알 수 있는 guess-and-check 방식입니다.</details></li>
+<li>(사실) 장난감 예시(주제 1,000개, 아이템 1,000개, CTR 0.9% 대 0.1%)에서 저자가 제시한 필요 기록 수는 무작위 로깅과 ε-greedy(탐색 1%) 로깅에서 각각 얼마입니까?
+<details><summary>정답 보기</summary>무작위 로깅 \(10^8\)건(1억 건), ε-greedy 100억 건입니다. 슬레이트를 고려하면 여기에 조합적으로 큰 수가 더 곱해집니다.</details></li>
+<li>(사실) 저자가 제안 방법의 구체적 예로 든 두 모델은 무엇이며, 각각 어떤 정보를 활용합니까?
+<details><summary>정답 보기</summary>Probabilistic Rank and Reward(배너/슬레이트에서 보상과 무엇이 클릭됐는지까지 모델링)와 BLOB(협업 필터링 등 organic 신호를 matrix normal prior로 bandit 보상 모델에 결합)입니다. 검색 결과용으로는 cascade 모델을 예로 듭니다.</details></li>
+<li>(원리) attribution 가정 \(P(S_r\mid A_{1:r},S_{0:r-1})=P(S_r\mid A_r,S_0)\)이 클릭에는 비교적 맞고 매출·시청 시간에는 잘 맞지 않는 이유를 설명하세요.
+<details><summary>정답 보기</summary>이 가정은 각 시점 결과가 그 시점 추천에만 의존하고, 이후 상태에 새 관심 정보가 없다고 봅니다. 클릭은 특정 추천과 직접 결합되어 있습니다. 반면 매출·시청 시간은 여러 노출이 누적된 결과이거나 추천과 무관하게 생기기도 해서 특정 결정 시점에 "속하지" 않습니다.</details></li>
+<li>(원리) 저자가 "프로덕션 추천 시스템에서는 원칙적으로 미관측 교란이 생기지 않는다"고 말하는 근거와, 그럼에도 교란이 생기는 두 가지 관행은?
+<details><summary>정답 보기</summary>시스템은 관측된(로그에 남는) 변수만으로 행동을 배정하므로, 그 변수를 조건으로 넣으면 back-door 조정이 됩니다. 교란은 ① 로깅 정책이 쓰던 피처를 새 모델에서 빼는 경우, ② 서로 다른 피처를 쓰는 클릭 모델과 구매 모델을 곱해 행동을 고르는 경우에 생깁니다. 처방은 모든 모델이 같은 정보를 보거나 단일 end-to-end 모델을 쓰는 것입니다.</details></li>
+<li>(원리) 최대우도 대신 변분 베이즈와 유사도 기반 prior를 쓰면, 로그에 거의 없는 문맥-행동 조합의 예측이 어떻게 달라집니까?
+<details><summary>정답 보기</summary>최대우도에서는 그런 조합의 파라미터가 평평한 우도 위의 임의 값(또는 정규화로 0 근처)이 됩니다. 베이지안 접근에서는 데이터가 없으면 사후분포가 prior를 따릅니다. 그래서 비슷한 문맥·아이템에서 관측된 보상과 협업 필터링 유사도가 그 조합의 예측을 이끕니다. 데이터가 쌓이면 우도가 점차 prior를 압도합니다. 불확실성도 함께 얻습니다.</details></li>
+<li>(해석) 저자는 IPS 가중치를 수정하는 보정(clipping 등)이 실무에서 성과를 내는 이유를 어떻게 해석합니까?
+<details><summary>정답 보기</summary>보정은 기존 로깅 정책과 비슷한 정책을 선호하게 만듭니다. 기존 정책이 이미 합리적이었다면 그 근처 정책이 좋아 보이는 것은 당연하며, 이는 "올바른 행동을 이미 알고 있었다"는 가정 또는 의심스러울 때 옛 정책 편을 드는 효과일 뿐이라는 해석입니다.</details></li>
+<li>(해석) 장난감 예시의 결론을 "bandit을 회귀로 환원한 것은 피루스의 승리"라고 표현한 의미는?
+<details><summary>정답 보기</summary>문제를 다루기 쉬운 회귀로 바꾸는 데는 성공했지만, 그 회귀가 요구하는 데이터 규모가 현실적으로 불가능해서 승리가 실질적 이득으로 이어지지 않는다는 뜻입니다. 보상 신호만으로 모든 조합을 추정하려 하지 말고 다른 정보를 함께 써야 한다는 결론으로 이어집니다.</details></li>
+<li>(비판) 저자는 IPS 계열 OPE를 강하게 비판합니다. 실무자 입장에서 IPS/DR이 여전히 쓸모 있는 상황과, 저자 주장의 약점을 하나씩 들어 보세요.
+<details><summary>정답 보기</summary>예시 답: 후보 정책 수가 적고 로깅 정책에 충분한 무작위성이 있을 때는, IPS/DR이 모델 오설정에 덜 민감한 sanity check로 쓸모 있습니다. 약점은 베이지안 접근이 모델·prior 오설정에 취약하다는 점이고, 이 글 안에는 제안 방법이 A/B에서 이긴다는 실증이 없다는 점입니다. 결국 prior 선택이 새로운 "대리 지표 선택" 문제가 될 수도 있습니다.</details></li>
+<li>(적용) 당신 팀의 추천 파이프라인이 "후보 생성(아이템 임베딩 유사도) → CTR 랭커 → 별도 팀의 CVR 모델 곱셈"으로 되어 있습니다. 이 논문의 관점에서 점검할 항목 두 가지를 제시하세요.
+<details><summary>정답 보기</summary>예시 답: ① CTR 모델과 CVR 모델이 서로 다른 피처를 쓰는지 확인해야 합니다. 그렇다면 상대 모델의 피처가 미관측 교란이 되므로, 피처 집합을 맞추거나 단일 모델로 통합합니다. ② 랭커가 노출 위치·슬레이트 내 비클릭 정보 같은 보상 외 신호를 버리는지, 로그가 적은 조합에서 점추정에만 의존하는지 확인해야 합니다. 그렇다면 임베딩 유사도를 prior로 쓰는 베이지안 보상 모델을 검토합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><a href="005-causal-embeddings.html">#5 Causal Embeddings for Recommendation</a>: 같은 Criteo 그룹의 연구로, 무작위 노출 데이터와 대량의 일반 로그를 함께 써서 인과적 추천 임베딩을 학습합니다. "보상 신호 + 보조 신호"라는 이 글의 처방과 맥이 닿습니다.</li>
+<li><a href="015-pessimistic-reward-models.html">#15 Pessimistic Reward Models for Off-Policy Learning in Recommendation</a>: 보상 모델의 베이지안 불확실성을 써서 데이터가 부족한 행동을 보수적으로 다룹니다. direct method를 불확실성으로 보완한다는 점에서 이 글의 제안과 가깝습니다.</li>
+<li><a href="035-evaluating-ope-sensitivity-robustness.html">#35 Evaluating Off-Policy Evaluation: Sensitivity and Robustness</a>: 저자가 비판하는 OPE 추정량들이 설정에 따라 얼마나 흔들리는지를 체계적으로 평가합니다.</li>
+<li><a href="045-ope-candidate-generators.html">#45 Off-Policy Evaluation of Candidate Generators in Two-Stage Recommender Systems</a>: 이 글 6절의 "후보 생성 + 랭커" 구조에서 후보 생성기를 오프라인으로 평가하려는 시도입니다.</li>
+<li><a href="056-navigating-feedback-loop-netflix.html">#56 Navigating the Feedback Loop in Recommender Systems</a>: 로깅 정책이 다음 학습 데이터를 결정하는 피드백 루프를 산업 관점에서 다루며, 4.2절의 교란 논의와 연결됩니다.</li>
+</ul>
+</main>
+</body>
+</html>
