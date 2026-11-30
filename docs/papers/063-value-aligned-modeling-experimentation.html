@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Framework for Value-Aligned Modeling and Robust Experimentation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-01</span></div>
+<div class="callout warn">원문 미확보: 초록 기반 작성 — ACM DL은 403, arXiv·저자 공개본을 찾지 못했습니다(Semantic Scholar는 CC BY 공개로 표시하지만 링크가 ACM으로만 연결됨). 아래 수치는 모두 초록에 있는 값이며, 방법의 세부 수식은 초록이 묘사한 구조를 바탕으로 한 <b>해설자의 재구성</b>입니다. 논문 본문의 정확한 정의는 "논문 참조"로 확인하세요.</div>
+
+<h1>A Framework for Value-Aligned Modeling and Robust Experimentation</h1>
+<p class="meta">Krishna Harsha Reddy Kothapalli, Angela Liu, Kamal Nayan Reddy Challa, Pavithra Seshadrivijayakrishnan, Yongpeng Yang, Mustafa Ispir (Google) · RecSys 2026 Industry 트랙</p>
+<div class="chips"><span>2026</span><span>Google</span><span>Industry</span><span>광고 추천</span><span>Offline–Online 상관</span><span>Value-weighted Loss</span><span>A/B 테스트 편향</span><span>pCTR·pConv</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831893">10.1145/3773078.3831893</a> · arXiv: 없음 · PDF: <a href="https://dl.acm.org/doi/pdf/10.1145/3773078.3831893">ACM DL</a> · 수상: 없음 · 읽기 약 12분</p>
+
+<h2>3분 요약</h2>
+<h3>한 문장 핵심</h3>
+<p>오프라인 지표와 비즈니스 목표가 어긋나면 개발 사이클 전체가 헛돈다는 문제의식에서, 모델 평가를 "광고주가 정의한 가치"에 맞추고 실험 단계마다 끼어드는 체계적 오차를 줄이는 프레임워크를 제시합니다.</p>
+<h3>풀려는 문제</h3>
+<p>대규모 광고 추천에서 오프라인 AUC·logloss가 좋아진 모델이 온라인 A/B에서는 이득이 없는 일이 흔합니다. 저자들의 기준선에서 오프라인과 저트래픽 온라인 결과의 상관은 0.1로, 사실상 오프라인 실험이 의사결정 정보를 주지 못하는 상태였습니다. 그 결과 엔지니어는 많은 후보를 비싼 온라인 실험에 올리게 되고 생산성이 떨어집니다.</p>
+<h3>방법의 핵심 아이디어</h3>
+<p>개발 과정을 세 단계 깔때기(오프라인 실험 → 저트래픽 A/B → 고트래픽 A/B)로 보고, 각 단계의 결과가 다음 단계 결과를 잘 예측하도록 만드는 것이 목표입니다. 첫째, 오프라인 목적함수와 지표에 광고주 정의 가치를 가중치로 넣어 "모델이 틀리면 얼마나 손해인가"를 반영합니다. 둘째, 저트래픽 A/B 설정에서 생기는 체계적 편향을 줄여 고트래픽 결과와 방향이 맞도록 합니다. 직관은 단순합니다. 모든 예측 오차가 같은 비용이 아니므로, 비용 가중이 없는 지표는 실제 가치와 무관한 개선을 보상하게 됩니다.</p>
+<h3>주요 결과</h3>
+<p>가치 가중 오프라인 목적함수 도입으로 수십억 달러 규모(O($B)) 서피스에서 Delivered Value가 4.7% 개선되었습니다. 오프라인↔저트래픽 온라인 상관은 0.1 → 0.65, 저트래픽↔고트래픽 상관은 0.53 → 0.93으로 올랐습니다. 전환(pConvs)·클릭(pCTR) 모델에 걸친 100건 이상의 오프라인·온라인 실험으로 검증했고, 엔지니어링 생산성은 약 2배 향상되었다고 보고합니다.</p>
+<h3>한계와 남는 질문</h3>
+<p>상관계수는 실험 쌍 수가 적으면 불안정하므로 신뢰구간이 궁금합니다. "2배 생산성"이 어떤 척도(런치 수, 실험당 소요 시간 등)인지는 본문 확인이 필요합니다. 또한 광고주 정의 가치에 맞추는 것이 사용자 경험·장기 가치와 충돌하지 않는지는 별도 질문으로 남습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<p class="meta">원문 섹션 구조를 확인하지 못해, 초록이 밝힌 세 실험 단계를 축으로 재구성했습니다.</p>
+
+<h3>1. 서론: 왜 오프라인 개선이 온라인으로 안 넘어가나</h3>
+<p>산업 추천에서 모델 개발은 보통 "오프라인에서 많이 걸러내고, 살아남은 소수를 온라인에서 검증"하는 깔때기입니다. 이 깔때기가 효율적이려면 앞 단계 지표가 뒷 단계 지표의 좋은 예측자여야 합니다. 저자들은 이 조건이 깨져 있음을 문제로 삼습니다. 상관 0.1이면 오프라인 순위로 후보를 고르는 것은 거의 무작위 선택과 같고, 비싼 온라인 슬롯이 낭비됩니다.</p>
+<p>원인은 두 갈래로 정리됩니다. (a) <b>지표의 불일치</b>: 오프라인 loss가 비즈니스 목표(광고주에게 전달된 가치)를 반영하지 않음. (b) <b>실험 설정의 체계적 오차</b>: 저트래픽 A/B가 고트래픽·전면 배포 상황을 대표하지 못함. 논문은 각 단계에서 이 두 오차를 줄이는 방법을 묶어 "프레임워크"로 제시합니다.</p>
+
+<h3>2. 1단계 — 가치 정렬 오프라인 평가(value-aligned modeling)</h3>
+<p>초록의 핵심 표현은 "advertiser-defined value를 가중 오프라인 목적함수에 포함"입니다. 이를 일반적인 형태로 쓰면 다음과 같습니다(해설자 재구성).</p>
+\[ \mathcal{L}_{\text{VA}} = \frac{1}{\sum_i w_i}\sum_{i=1}^{N} w_i \,\ell\big(y_i, \hat p_i\big), \qquad w_i = g(v_i) \]
+<p>여기서 \(i\)는 노출(impression) 하나, \(y_i\in\{0,1\}\)은 클릭 또는 전환 여부, \(\hat p_i\)는 모델의 예측 확률(pCTR 또는 pConv), \(\ell\)은 log loss 같은 점별 손실입니다. \(v_i\)는 그 광고주가 해당 결과에 매긴 가치(예: 전환 가치, 입찰가에 반영되는 목표값)이고, \(g\)는 가치를 가중치로 바꾸는 함수입니다. 정확한 \(g\)의 형태, 클리핑·정규화 여부는 논문 참조입니다.</p>
+<p>왜 필요한가? 경매 기반 광고에서 순위·과금은 대략 \(\text{bid}\times\hat p\) 형태로 결정됩니다. 고가치 광고에서의 확률 오차는 경매 결과와 전달 가치를 크게 바꾸지만, 저가치 광고의 오차는 영향이 작습니다. 비가중 logloss는 두 오차를 똑같이 취급하므로, 저가치 트래픽 다수에서 생긴 개선이 지표를 끌어올려도 실제 가치는 그대로일 수 있습니다. 가중 지표는 이 "가치 없는 개선"을 걸러냅니다.</p>
+<p>이 가중은 두 곳에 쓰일 수 있습니다. 학습 목적함수(모델 자체가 고가치 영역을 더 정확히 맞추도록)와 평가 지표(후보 비교 기준을 바꾸도록)입니다. 초록은 "weighted offline objective"로 Delivered Value 4.7% 개선을, "value-aligned evaluation metrics"로 상관 개선을 각각 언급하므로 둘 다 다룬 것으로 읽힙니다.</p>
+
+<h3>3. 2단계 — 저트래픽 온라인 A/B의 신뢰성</h3>
+<p>오프라인을 통과한 후보는 소량 트래픽 A/B로 갑니다. 초록은 이 설정의 "systematic biases"를 줄였다고만 밝히며 구체 기법은 본문 참조입니다. 실무에서 이 단계의 대표적 편향 원인은 다음과 같습니다(배경 설명).</p>
+<p>• <b>학습 데이터 공유(feedback loop)</b>: 소수 트래픽 실험군 모델이 대조군이 만든 데이터로 주로 학습하면, 전면 배포 시와 다른 데이터 분포를 보게 됩니다.<br>• <b>경매·예산 간섭</b>: 실험군과 대조군이 같은 광고주 예산을 나눠 쓰면, 한쪽이 예산을 먼저 소진해 다른 쪽 결과를 왜곡합니다.<br>• <b>보정(calibration)·자동입찰 상호작용</b>: 예측 확률 스케일이 바뀌면 자동입찰 시스템이 반응하는데, 소량 트래픽에서는 그 반응이 완전히 나타나지 않습니다.</p>
+<p>평가 기준은 두 단계 결과의 상관입니다. 같은 후보들에 대해 저트래픽 효과 \(\Delta^{\text{low}}_k\)와 고트래픽 효과 \(\Delta^{\text{high}}_k\)를 놓고</p>
+\[ \rho = \operatorname{corr}\big(\Delta^{\text{low}}_k,\ \Delta^{\text{high}}_k\big)_{k=1..K} \]
+<p>를 계산합니다(\(k\)는 실험 후보, \(K\)는 후보 수). 피어슨인지 순위상관인지는 논문 참조입니다. 편향 저감 후 이 값이 0.53에서 0.93으로 올랐습니다.</p>
+
+<h3>4. 3단계 — 고트래픽 A/B와 최종 지표</h3>
+<p>고트래픽 A/B는 출시 결정의 최종 근거이며, 핵심 비즈니스 지표는 <b>Delivered Value</b>(광고주에게 실제 전달된 가치)입니다. 프레임워크 전체는 이 지표를 "북극성"으로 삼고, 앞 두 단계의 지표가 여기에 정렬되도록 설계하는 것으로 이해할 수 있습니다.</p>
+
+<h3>5. 실험과 결과</h3>
+<p><b>데이터·규모</b>: Google 광고 서피스(초록 표현으로 O($B), 즉 연간 수십억 달러 단위 매출 규모)의 전환 예측(pConvs)과 클릭 예측(pCTR) 모델. 100건 이상의 대규모 오프라인·온라인 실험이 검증 근거입니다. 공개 데이터셋 실험은 없는 것으로 보입니다.</p>
+<p><b>베이스라인</b>: 가치 가중이 없는 기존 오프라인 목적함수·지표와, 편향 보정 전 저트래픽 A/B 설정.</p>
+<table><tr><th>항목</th><th>기준</th><th>제안</th></tr>
+<tr><td>Delivered Value</td><td>—</td><td>+4.7%</td></tr>
+<tr><td>오프라인 ↔ 저트래픽 상관</td><td>0.1</td><td>0.65</td></tr>
+<tr><td>저트래픽 ↔ 고트래픽 상관</td><td>0.53</td><td>0.93</td></tr>
+<tr><td>엔지니어링 생산성</td><td>1×</td><td>약 2×</td></tr></table>
+<p><b>해석</b>: 저자들은 0.1을 "negligible", 0.65를 "substantial"로 표현합니다. 의미는 이제 오프라인 결과만으로도 온라인 승자를 상당 부분 미리 걸러낼 수 있다는 것이고, 그만큼 온라인 슬롯을 덜 쓰고 같은 시간에 더 많은 아이디어를 시험할 수 있어 생산성 2배로 이어진다는 논리입니다. 개별 실험 목록, 상관의 신뢰구간, 지표별 분해는 논문 참조입니다.</p>
+
+<h3>6. 결론</h3>
+<p>이 논문의 기여는 새 모델 구조가 아니라 <b>의사결정 파이프라인의 정렬</b>입니다. "무엇을 최적화하는가"(가치 가중 목적)와 "무엇으로 판단하는가"(편향을 줄인 단계별 실험)를 같은 비즈니스 목표에 맞추면, 모델 품질과 팀 생산성이 함께 오른다는 실무 교훈을 대규모 사례로 보여 줍니다.</p>
+
+<h2>용어·배경 정리</h2>
+<p><b>Offline–online gap</b>: 오프라인 지표(AUC, logloss) 개선이 온라인 KPI 개선으로 이어지지 않는 현상. 지표 불일치, 분포 이동, 피드백 루프가 주원인입니다.</p>
+<p><b>pCTR / pConv</b>: 광고가 클릭될 확률, 클릭(또는 노출) 후 전환될 확률의 예측값. 경매에서 입찰가와 곱해져 기대 가치를 만듭니다.</p>
+<p><b>Value-weighted loss</b>: 샘플마다 비즈니스 가치에 비례한 가중치를 주는 손실. 비용 민감 학습(cost-sensitive learning)의 일종입니다.</p>
+<p><b>Delivered Value</b>: 광고주가 정의한 목표(전환 가치 등) 기준으로 실제 전달된 총 가치. 매출보다 광고주 효용에 가까운 지표입니다.</p>
+<p><b>Calibration</b>: 예측 확률의 평균이 실제 발생률과 맞는 성질. 경매·자동입찰은 확률의 절댓값을 쓰므로 순위 정확도만큼 중요합니다.</p>
+<p><b>저트래픽 A/B의 편향</b>: 실험군이 작을 때 데이터 공유, 예산 간섭, 시스템 반응 지연 때문에 전면 배포 효과를 과소·과대 추정하는 체계적 오차.</p>
+<p><b>상관계수(피어슨/스피어만)</b>: 두 단계 효과 크기의 선형 또는 순위 관계를 −1~1로 요약. 후보 선별의 신뢰도를 나타내는 메타 지표로 쓰였습니다.</p>
+<p><b>실험 깔때기(experiment funnel)</b>: 싸고 많은 실험에서 비싸고 적은 실험으로 후보를 좁히는 개발 프로세스. 앞 단계의 예측력이 전체 효율을 좌우합니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>[사실] 논문이 다루는 세 실험 단계는 무엇인가요?
+<details><summary>정답 보기</summary>오프라인 실험, 저트래픽 온라인 A/B, 고트래픽 온라인 A/B.</details></li>
+<li>[사실·객관식] 기준선의 오프라인↔저트래픽 온라인 상관은? (a) 0.53 (b) 0.1 (c) 0.65 (d) 0.93
+<details><summary>정답 보기</summary>(b) 0.1. 제안 후 0.65가 되었고, 0.53→0.93은 저트래픽↔고트래픽 상관입니다.</details></li>
+<li>[사실] 검증에 사용된 두 모델 유형과 실험 규모는?
+<details><summary>정답 보기</summary>전환 예측(pConvs)과 클릭 예측(pCTR) 모델, 100건 이상의 대규모 오프라인·온라인 실험.</details></li>
+<li>[원리] 비가중 logloss가 경매 기반 광고에서 가치와 어긋나는 이유를 설명하세요.
+<details><summary>정답 보기</summary>경매 결과와 전달 가치는 입찰가·가치×확률로 정해져 고가치 광고의 오차가 훨씬 큰 영향을 미치는데, 비가중 손실은 모든 오차를 같게 취급해 저가치 다수 트래픽의 개선도 똑같이 보상하기 때문입니다.</details></li>
+<li>[원리] 가치 가중을 학습 목적함수에 넣는 것과 평가 지표에 넣는 것은 각각 어떤 효과가 있나요?
+<details><summary>정답 보기</summary>학습에 넣으면 모델이 고가치 영역을 더 정확히 맞추도록 바뀌어 직접 성과(Delivered Value +4.7%)가 생기고, 평가에 넣으면 후보 비교 기준이 비즈니스 목표에 정렬되어 오프라인 판단이 온라인 결과를 더 잘 예측(상관 상승)합니다.</details></li>
+<li>[원리·객관식] 저트래픽 A/B의 체계적 편향 원인으로 가장 거리가 먼 것은? (a) 대조군 데이터로 학습하는 피드백 루프 (b) 공유 예산 간섭 (c) 표본이 작아 생기는 무작위 분산 (d) 자동입찰의 부분적 반응
+<details><summary>정답 보기</summary>(c). 무작위 분산은 체계적(방향성 있는) 편향이 아니라 노이즈이며, 트래픽을 늘리면 줄어듭니다. 나머지는 트래픽 비율 자체가 만드는 구조적 왜곡입니다.</details></li>
+<li>[해석] 상관이 0.1에서 0.65로 오르면 개발 효율이 왜 좋아지나요?
+<details><summary>정답 보기</summary>오프라인 결과로 온라인 승자를 미리 걸러낼 수 있어 비싼 온라인 슬롯을 유망 후보에 집중할 수 있고, 같은 기간에 더 많은 아이디어를 검증할 수 있습니다. 저자들은 이를 약 2배 생산성으로 보고합니다.</details></li>
+<li>[해석] 저트래픽↔고트래픽 상관 0.93은 무엇을 의미하며, 어떤 점을 함께 확인해야 하나요?
+<details><summary>정답 보기</summary>저트래픽 결과로 전면 배포 결과를 거의 선형적으로 예측할 수 있다는 뜻입니다. 다만 비교한 실험 쌍의 수와 신뢰구간, 효과 크기의 스케일(기울기)이 맞는지도 확인해야 상관만으로 과신하지 않습니다.</details></li>
+<li>[비판] 광고주 정의 가치에 정렬하는 접근의 잠재적 위험은?
+<details><summary>정답 보기</summary>광고주 가치가 과장·조작되거나, 고가치 광고주에 모델 용량이 쏠려 소규모 광고주나 사용자 경험·장기 신뢰가 희생될 수 있습니다. 가드레일 지표가 함께 필요합니다.</details></li>
+<li>[적용] 커머스 추천팀이 이 프레임워크를 도입한다면 첫 단계로 무엇을 하겠습니까?
+<details><summary>정답 보기</summary>예시: 과거 A/B 실험들을 모아 오프라인 지표와 온라인 GMV 효과의 상관을 먼저 측정해 현재 깔때기의 예측력을 진단하고, 주문 금액·마진 등으로 가중한 오프라인 지표를 만들어 상관이 오르는지 소급 검증합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<p><b>#61</b> Why the Shooting in the Dark Method Dominates Recommender Systems Practice — 대리 지표로 후보를 만들고 A/B로 판정하는 관행 자체를 비판.</p>
+<p><b>#39</b> Correcting for Interference in Experiments: A Case Study at Douyin — 온라인 실험의 간섭 편향 보정.</p>
+<p><b>#35</b> Evaluating Off-Policy Evaluation: Sensitivity and Robustness — 오프라인 평가의 신뢰성 점검.</p>
+<p><b>#56</b> Navigating the Feedback Loop in Recommender Systems — 실험군·대조군 데이터 공유로 생기는 피드백 루프.</p>
+<p><b>#73</b> Towards Reliable Social A/B Testing — 파급 효과를 고려한 A/B 설계(예정).</p>
+
+</main>
+</body>
+</html>
