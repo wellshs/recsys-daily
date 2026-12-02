@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From Exploitation to Balance: Efficient Retargeting Recommendation via DPO-Guided Slot Allocation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-03</span></div>
+<div class="callout warn">원문 미확보: 초록 기반 작성 — ACM DL은 봇 차단 페이지만 반환했고, arXiv·저자 공개본도 찾지 못했습니다(Semantic Scholar는 CC BY 공개로 표시하지만 링크가 ACM으로만 연결됨). 아래 수치는 모두 초록에 있는 값이며, 방법의 수식은 초록이 묘사한 구조를 바탕으로 한 <b>해설자의 재구성</b>입니다. 정확한 정의·하이퍼파라미터·오프라인 실험 결과는 "논문 참조"로 확인하세요.</div>
+
+<h1>From Exploitation to Balance: Efficient Retargeting Recommendation via DPO-Guided Slot Allocation</h1>
+<p class="meta">Jiangwei Deng, Xiruo Shi, Lifang Deng, Dan Wang, Linke Zhao, Yujing Song, Xiaoyi Zeng (Alibaba / Lazada) · RecSys 2026 Industry 트랙</p>
+<div class="chips"><span>2026</span><span>Alibaba</span><span>Lazada</span><span>Industry</span><span>리타게팅</span><span>DPO</span><span>슬롯 할당</span><span>동질화·피로도</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831888">10.1145/3773078.3831888</a> · arXiv: 없음 · PDF: <a href="https://dl.acm.org/doi/pdf/10.1145/3773078.3831888">ACM DL</a> · 수상: 없음 · 읽기 약 12분</p>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 핵심.</b> 사용자가 이미 본·담은·산 상품을 다시 보여주는 "리타게팅" 추천은 일반 추천과 같은 파이프라인에 섞어 두면 과도하게 노출되므로, 이를 독립된 최적화 문제로 떼어 내 리콜 규모·랭킹 목표·노출 슬롯을 따로 통제해야 한다는 주장입니다.</p>
+<p><b>풀려는 문제.</b> 리타게팅 아이템은 이미 관심이 검증되었기 때문에 전환 효율이 높습니다. 그런데 바로 그 예측 가능성 때문에 여러 리콜 채널에서 중복으로 뽑히고, 과거 행동 신호에 크게 의존하는 랭킹 모델은 이들의 점수를 체계적으로 부풀립니다. 저자들은 이 결과로 추천이 동질화되고 사용자가 피로해져 장기 가치가 깎이는 현상을 <i>retargeting homogenization trap</i>이라 부릅니다.</p>
+<p><b>핵심 아이디어.</b> RetargetRec은 세 부품으로 구성됩니다. (1) 리타게팅을 인지하는 리콜 모듈이 후보 수를 명시적으로 제한하고, (2) 랭킹 단계에서 DPOIR(Direct Preference Optimization guided by Item-level Reward)이 즉시 피드백을 넘어서는 복합 보상으로 만든 아이템 단위 선호 쌍을 학습하며, (3) 선호 기반 슬롯 할당이 리타게팅 아이템의 개수·위치·순서를 함께 결정합니다. DPO를 쓰는 이유는 강화학습처럼 장기 목표를 반영하면서도 정책 롤아웃·가치함수 학습 같은 RL의 계산 부담을 피하기 위해서입니다.</p>
+<p><b>주요 결과.</b> Lazada 온라인 A/B 테스트에서 과노출을 억제하면서 거래 수 +2.3%, GMV +4.4%를 얻었다고 보고합니다. 비교 대상(기존 운영 시스템의 정확한 구성)과 오프라인 지표는 초록에 없어 논문 참조입니다.</p>
+<p><b>한계와 질문.</b> 복합 보상의 구성 요소와 가중치, "과노출 억제"를 무엇으로 측정했는지(노출 비중, 다양성, 재방문 등)가 결과 해석의 핵심인데 초록만으로는 알 수 없습니다. 또 A/B 기간이 짧다면 이 논문이 겨냥한 장기 피로도 효과를 충분히 관찰했는지도 따져 볼 지점입니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<p class="meta">※ 원문 섹션 구조를 확인하지 못해, 초록이 제시한 논리 흐름(문제 정의 → 리콜 → 랭킹 → 슬롯 할당 → 온라인 실험)을 따라 구성했습니다.</p>
+
+<h3>1. 서론: 리타게팅이라는 "쉬운 승리"의 함정</h3>
+<p>이커머스 홈 피드나 상품 상세 하단 추천을 보면, 어제 장바구니에 넣었던 운동화나 두 번 클릭한 이어폰이 다시 등장하는 경우가 많습니다. 광고 업계에서 쓰던 "리타게팅"이라는 말을 추천에 그대로 가져온 것으로, 사용자가 과거에 상호작용한 아이템을 다시 추천하는 행위를 뜻합니다.</p>
+<p>이 아이템들은 단기 지표상 매우 우수합니다. 사용자의 관심이 이미 한 번 확인되었으니 클릭률·전환율이 높게 나옵니다. 문제는 추천 파이프라인 전체가 이 편향을 증폭하는 구조라는 점입니다. 저자들은 두 가지 경로를 지목합니다.</p>
+<ul>
+<li><b>리콜 단계의 중복 회수.</b> 협업 필터링, 최근 행동 기반 i2i, 장바구니 트리거 등 여러 리콜 채널이 각자 "확실한" 후보를 뽑다 보면, 리타게팅 아이템이 여러 채널에서 동시에 나옵니다. 병합 후 후보 풀에서 이들의 비중이 의도보다 커집니다.</li>
+<li><b>랭킹 단계의 점수 인플레이션.</b> 랭킹 모델은 "이 아이템을 본 적이 있는가, 몇 번 클릭했는가" 같은 과거 행동 피처에 강하게 의존합니다. 리타게팅 아이템은 이 피처들이 모두 양수이므로 예측 점수가 체계적으로 높게 나옵니다.</li>
+</ul>
+<p>그 결과 상위 슬롯이 이미 아는 상품으로 채워지고, 새로운 상품을 발견할 기회가 줄어들며, 사용자는 "또 이거야?"라는 피로를 느낍니다. 단기 전환은 오르지만 장기적으로는 탐색 감소·이탈로 이어진다는 것이 저자들의 문제의식입니다. 이를 피하려면 리타게팅을 일반 추천의 부산물로 두지 말고 <b>독립된 최적화 대상</b>으로 다뤄야 한다고 주장합니다.</p>
+
+<h3>2. 관련 연구의 맥락</h3>
+<p>본문의 관련 연구 목록은 확인하지 못했지만, 이 논문이 서 있는 자리는 세 갈래로 정리할 수 있습니다. 첫째, <b>반복 소비(repeat consumption) 모델링</b>: 음악·소설·장바구니 재구매처럼 사용자가 같은 아이템을 다시 소비하는 패턴을 예측하는 연구들입니다. 이들은 "언제 다시 보여 줄까"에 초점을 두지만, 노출 비중을 제어하는 문제는 상대적으로 덜 다룹니다. 둘째, <b>다양성·피로도 제어</b>: MMR이나 DPP 같은 재순위화 기법은 리스트의 유사도를 낮추지만, 리타게팅 여부라는 특정 축을 명시적으로 겨냥하지는 않습니다. 셋째, <b>추천에서의 RL과 DPO</b>: 장기 보상을 위해 RL을 쓰는 시도는 많았지만 온라인 서빙 비용과 학습 불안정성이 걸림돌이었고, 최근에는 LLM 정렬에서 나온 DPO를 추천 랭킹에 가져오는 흐름이 생겼습니다. RetargetRec은 세 번째 흐름을 리타게팅 문제에 접목한 사례입니다.</p>
+
+<h3>3. 리타게팅 인지 리콜: 규모를 명시적으로 제어</h3>
+<p>첫 번째 모듈은 리콜 단계에서 리타게팅 후보를 별도로 관리합니다. 초록은 "explicit scale control"이라고만 표현하는데, 직관적으로는 다음과 같은 구조로 이해할 수 있습니다(해설자 재구성).</p>
+<p>사용자 \(u\)의 과거 상호작용 집합을 \(H_u\)라 하면, 각 리콜 채널 \(c\)가 낸 후보 집합 \(C_c(u)\)를 리타게팅 후보 \(R_u=\bigcup_c C_c(u)\cap H_u\)와 비리타게팅 후보로 나눕니다. 그리고 최종 후보 풀에 들어갈 리타게팅 후보 수를 상한 \(K_r\)로 제한합니다.</p>
+<p>\[ |R_u^{\text{final}}| \le K_r,\qquad R_u^{\text{final}} = \text{Top}_{K_r}\big(R_u;\ s_{\text{recall}}\big) \]</p>
+<p>여기서 \(s_{\text{recall}}\)은 리콜 단계 점수, \(K_r\)은 사용자·맥락에 따라 달라질 수 있는 상한입니다. 핵심은 여러 채널에서 중복으로 들어온 리타게팅 아이템이 후보 풀을 잠식하지 못하도록, 리타게팅 전용 "쿼터"를 두는 것입니다. 이렇게 하면 비리타게팅 후보가 랭킹 단계까지 살아남을 공간이 확보됩니다. \(K_r\)의 결정 방식(고정값인지, 학습되는지)은 논문 참조입니다.</p>
+
+<h3>4. DPOIR: 아이템 단위 보상으로 이끄는 DPO 랭킹</h3>
+<p>이 논문의 기술적 중심입니다. 일반 랭킹 모델은 클릭·구매 같은 즉시 피드백을 이진 레이블로 학습합니다. 이 방식에서는 리타게팅 아이템이 "잘 클릭되니까 더 높게"라는 방향으로만 학습되어 점수 인플레이션이 강화됩니다. DPOIR은 학습 목표 자체를 <b>선호 쌍 비교</b>로 바꿉니다.</p>
+<p><b>(1) 복합 보상.</b> 각 노출 아이템 \(i\)에 대해 즉시 피드백 이외의 신호를 섞은 아이템 수준 보상 \(r(u,i)\)를 정의합니다. 초록은 "composite reward"라고만 하므로 구성은 논문 참조이지만, 문제 설정상 즉시 전환 가치와 함께 과노출에 대한 페널티나 새 아이템 발견에 대한 보너스가 들어갈 것이라 추정할 수 있습니다. 예를 들어 다음과 같은 형태입니다(재구성).</p>
+<p>\[ r(u,i) = \sum_k w_k\, r_k(u,i) \]</p>
+<p>\(r_k\)는 클릭·구매·GMV·노출 빈도 등 개별 보상 항, \(w_k\)는 그 가중치입니다.</p>
+<p><b>(2) 선호 쌍 구성.</b> 같은 요청(같은 사용자·같은 페이지)에서 노출된 아이템들 중 보상이 높은 쪽을 선호 아이템 \(i^+\), 낮은 쪽을 비선호 아이템 \(i^-\)로 묶어 쌍 \((u, i^+, i^-)\)를 만듭니다. "item-level"이라는 표현은 리스트 전체가 아니라 아이템 하나하나를 단위로 비교한다는 뜻으로 읽힙니다.</p>
+<p><b>(3) DPO 손실.</b> LLM 정렬에서 쓰는 표준 DPO 손실을 랭킹 정책에 적용하면 다음과 같습니다.</p>
+<p>\[ \mathcal{L}_{\text{DPO}} = -\,\mathbb{E}_{(u,i^+,i^-)}\Big[\log\sigma\Big(\beta\Big(\log\frac{\pi_\theta(i^+\mid u)}{\pi_{\text{ref}}(i^+\mid u)} - \log\frac{\pi_\theta(i^-\mid u)}{\pi_{\text{ref}}(i^-\mid u)}\Big)\Big)\Big] \]</p>
+<p>기호를 풀면: \(\pi_\theta(i\mid u)\)는 학습 중인 랭킹 정책이 사용자 \(u\)에게 아이템 \(i\)를 고를 확률(또는 점수를 정규화한 값), \(\pi_{\text{ref}}\)는 출발점이 되는 기존 랭킹 모델로 고정된 기준 정책, \(\beta\)는 기준 정책에서 얼마나 멀어지는 것을 허용할지 정하는 온도 계수, \(\sigma\)는 시그모이드입니다. 괄호 안은 "선호 아이템의 상대 점수 상승분이 비선호 아이템의 상승분보다 큰가"를 나타내며, 손실은 이 차이를 키우는 방향으로 \(\theta\)를 움직입니다.</p>
+<p><b>왜 효과가 있나.</b> DPO는 이론적으로 "보상 \(r\)을 최대화하되 기준 정책과의 KL 발산에 페널티를 주는" RL 문제의 최적해를, 보상 모델 학습이나 정책 롤아웃 없이 지도학습 형태로 바로 얻는 방법입니다. 따라서 복합 보상이 과노출을 벌하도록 설계되어 있다면, 리타게팅 아이템이라도 이미 충분히 노출된 경우엔 \(i^-\) 쪽에 놓이게 되어 점수 인플레이션이 교정됩니다. 동시에 \(\pi_{\text{ref}}\) 근처에 머무르므로 기존 모델의 전환 예측력을 크게 잃지 않습니다. 초록이 강조하는 "기존 RL 대비 계산 부담 없이 즉시 피드백 너머를 최적화"가 바로 이 지점입니다.</p>
+
+<h3>5. 선호 기반 슬롯 할당</h3>
+<p>세 번째 모듈은 최종 리스트에서 리타게팅 아이템이 <b>몇 개, 어느 위치에, 어떤 순서로</b> 들어갈지를 함께 결정합니다. 일반적인 운영 방식은 "상위 N개 중 리타게팅 최대 M개"처럼 규칙으로 막는 것이지만, 이는 사용자마다 리타게팅에 대한 반응이 다르다는 점을 무시합니다.</p>
+<p>해설자의 이해로는, DPOIR이 학습한 선호 점수를 이용해 리타게팅 아이템과 일반 아이템을 같은 척도에서 비교하고, 각 슬롯 \(p\)에 대해 리타게팅 아이템을 둘 때와 일반 아이템을 둘 때의 기대 가치를 비교해 배치하는 구조로 볼 수 있습니다.</p>
+<p>\[ \max_{\{x_{i,p}\}} \sum_{p}\sum_{i} x_{i,p}\, v(u,i)\, \alpha_p \quad \text{s.t.}\quad \sum_{i\in R_u}\sum_p x_{i,p} \le M_u \]</p>
+<p>\(x_{i,p}\)는 아이템 \(i\)를 위치 \(p\)에 둘지 여부, \(v(u,i)\)는 선호 기반 가치, \(\alpha_p\)는 위치별 주목도(위쪽일수록 큼), \(M_u\)는 사용자별 리타게팅 슬롯 상한입니다. 즉 개수(\(M_u\))·위치(\(p\))·순서(가치 정렬)를 하나의 할당 문제로 묶는 셈입니다. 실제 알고리즘(그리디인지, 학습된 정책인지)은 논문 참조입니다.</p>
+
+<h3>6. 실험: Lazada 온라인 A/B</h3>
+<p>초록에서 확인되는 실험은 동남아 이커머스 플랫폼 Lazada에서의 대규모 온라인 A/B 테스트입니다. 보고된 결과는 다음과 같습니다.</p>
+<ul>
+<li>거래 수(transactions): <b>+2.3%</b></li>
+<li>GMV: <b>+4.4%</b></li>
+<li>리타게팅 아이템의 과노출이 효과적으로 억제됨(정량 지표는 논문 참조)</li>
+</ul>
+<p>흥미로운 점은 리타게팅 노출을 <i>줄였는데도</i> 거래와 GMV가 올랐다는 것입니다. 저자들의 해석은 리타게팅 아이템이 차지하던 슬롯을 새로운 아이템이 일부 가져가면서 발견 기회가 늘었고, 남은 리타게팅 노출은 정말 전환 가능성이 높은 경우에 집중되어 효율이 유지되었다는 것으로 읽힙니다. GMV 증가폭이 거래 수 증가폭보다 큰 것은 객단가가 높은 상품의 구매가 늘었음을 시사하지만, 그 원인 분석은 논문 참조입니다. 오프라인 실험(데이터셋, 베이스라인, AUC·NDCG 등)과 모듈별 ablation 결과도 초록에는 없습니다.</p>
+
+<h3>7. 결론</h3>
+<p>저자들은 리타게팅을 "그냥 잘 되는 후보"로 두지 말고, 리콜 규모·랭킹 목표·슬롯 배치를 각각 통제하는 독립 문제로 정식화해야 한다고 결론짓습니다. 그 도구로 RL 대신 DPO를 택해 장기 목표 반영과 운영 효율을 동시에 잡았다는 것이 실무적 기여입니다.</p>
+
+<h2>용어·배경 정리</h2>
+<p><b>리타게팅 추천(retargeting recommendation).</b> 사용자가 과거에 클릭·찜·장바구니·구매 등으로 상호작용한 아이템을 다시 추천하는 것. 전환율은 높지만 새로움이 없습니다.</p>
+<p><b>동질화(homogenization).</b> 추천 리스트가 비슷한 아이템, 특히 이미 아는 아이템으로 채워지는 현상. 피드백 루프가 돌수록 강화되기 쉽습니다.</p>
+<p><b>다채널 리콜(multi-channel recall).</b> 여러 후보 생성기를 병렬로 돌려 결과를 합치는 구조. 채널 간 후보 중복이 흔하며, 중복된 아이템은 사실상 가중치를 더 받게 됩니다.</p>
+<p><b>점수 인플레이션.</b> 특정 피처(여기선 과거 행동 피처)가 특정 아이템 군에서 항상 강하게 켜져 예측 점수가 실제 가치보다 높게 나오는 체계적 편향.</p>
+<p><b>DPO(Direct Preference Optimization).</b> 선호 쌍 데이터로 정책을 직접 최적화하는 기법. KL 제약이 있는 보상 최대화 문제의 해를 보상 모델·RL 루프 없이 분류 손실 형태로 얻습니다.</p>
+<p><b>기준 정책 \(\pi_{\text{ref}}\)와 \(\beta\).</b> DPO에서 학습 정책이 너무 멀리 벗어나지 않도록 잡아 주는 앵커와 그 강도. \(\beta\)가 작을수록 기준 정책에 가깝게 묶입니다.</p>
+<p><b>복합 보상(composite reward).</b> 클릭·구매·GMV 등 여러 목표와 페널티 항을 가중합한 보상. 가중치 설계가 곧 비즈니스 우선순위 결정입니다.</p>
+<p><b>슬롯 할당(slot allocation).</b> 최종 리스트의 위치마다 어떤 종류의 아이템(광고/자연, 리타게팅/일반 등)을 둘지 정하는 문제. 위치별 주목도 차이 때문에 개수뿐 아니라 위치도 중요합니다.</p>
+<p><b>GMV.</b> Gross Merchandise Value, 플랫폼에서 거래된 총 상품 금액. 거래 수와 객단가를 함께 반영합니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>[사실] 저자들이 리타게팅 아이템의 과도한 지배로 생기는 현상에 붙인 이름은 무엇인가?
+<details><summary>정답 보기</summary>Retargeting homogenization trap. 리타게팅 아이템이 추천을 동질화하고 사용자 피로를 키워 장기 플랫폼 가치를 깎는 현상을 가리킵니다.</details></li>
+<li>[사실] 객관식: RetargetRec의 구성 요소가 <u>아닌</u> 것은? (a) 리타게팅 인지 리콜 (b) DPOIR 랭킹 (c) 선호 기반 슬롯 할당 (d) PPO 기반 온라인 정책 업데이트
+<details><summary>정답 보기</summary>(d). 저자들은 오히려 기존 RL의 계산 부담을 피하려고 DPO를 택했습니다.</details></li>
+<li>[사실] Lazada 온라인 A/B에서 보고된 거래 수와 GMV 향상폭은?
+<details><summary>정답 보기</summary>거래 수 +2.3%, GMV +4.4%. 과노출 억제와 함께 보고되었습니다.</details></li>
+<li>[원리] 리타게팅 아이템이 리콜 단계에서 과대표되는 이유를 설명하라.
+<details><summary>정답 보기</summary>여러 리콜 채널이 각자 확실한 후보로 과거 상호작용 아이템을 뽑기 때문에 같은 아이템이 여러 채널에서 중복 회수되고, 병합 후 후보 풀에서 비중이 커집니다. 그래서 리타게팅 전용 상한(scale control)이 필요합니다.</details></li>
+<li>[원리] DPO 손실에서 \(\pi_{\text{ref}}\)와 \(\beta\)는 각각 어떤 역할을 하는가?
+<details><summary>정답 보기</summary>\(\pi_{\text{ref}}\)는 기존 랭킹 모델 같은 고정된 기준 정책으로, 학습 정책의 점수 변화를 이에 대한 로그비로 측정합니다. \(\beta\)는 그 로그비 차이에 곱해지는 계수로, KL 제약의 강도(기준에서 얼마나 벗어날지)를 조절합니다.</details></li>
+<li>[원리] 일반 이진 분류(클릭/비클릭) 학습 대신 아이템 단위 선호 쌍으로 학습하면 점수 인플레이션 완화에 왜 도움이 되는가?
+<details><summary>정답 보기</summary>이진 레이블 학습은 클릭이 잘 되는 리타게팅 아이템의 점수를 계속 올립니다. 반면 복합 보상(예: 과노출 페널티 포함)으로 쌍을 만들면 클릭이 되었더라도 장기 가치가 낮은 리타게팅 아이템이 비선호 쪽에 놓일 수 있어, 상대적 순서 자체가 교정됩니다. 단, 실제 보상 구성은 논문 참조입니다.</details></li>
+<li>[해석] 리타게팅 노출을 줄였는데 GMV가 늘어난 결과를 어떻게 해석할 수 있는가?
+<details><summary>정답 보기</summary>리타게팅 아이템이 점유하던 슬롯을 새 아이템이 가져가며 발견에 따른 추가 구매가 생기고, 남은 리타게팅 노출은 전환 가능성이 높은 경우에 집중되어 효율이 유지되었다고 볼 수 있습니다. 즉 기존 시스템은 리타게팅에 대해 한계효용이 낮은 구간까지 과투자하고 있었다는 뜻입니다.</details></li>
+<li>[해석] GMV 향상폭(+4.4%)이 거래 수 향상폭(+2.3%)보다 크다는 사실이 시사하는 것은? 그리고 이를 확정하려면 무엇이 더 필요한가?
+<details><summary>정답 보기</summary>거래당 평균 금액(객단가)도 함께 올랐음을 시사합니다. 확정하려면 객단가 지표, 카테고리별 분해, 신뢰구간 등이 필요하며 이는 초록에 없어 논문 참조입니다.</details></li>
+<li>[비판] 이 논문이 겨냥하는 "장기 가치·사용자 피로" 효과를 온라인 A/B로 검증할 때의 함정은 무엇인가?
+<details><summary>정답 보기</summary>피로도·이탈은 서서히 누적되므로 짧은 A/B 기간에는 잘 드러나지 않고, 신규성 효과(novelty effect)로 초기 지표가 부풀 수도 있습니다. 장기 홀드아웃, 재방문율·세션 깊이 같은 지연 지표, 기간별 효과 추이를 함께 봐야 합니다.</details></li>
+<li>[적용] 당신의 서비스(예: 콘텐츠 피드)에 이 아이디어를 옮긴다면 복합 보상에 어떤 항을 넣고, 리타게팅 상한은 어떻게 정하겠는가?
+<details><summary>정답 보기</summary>예시 답안: 즉시 클릭·시청 완료율에 더해, 같은 아이템의 최근 노출 횟수에 비례한 페널티, 새 아이템 상호작용 보너스, 다음 날 재방문 여부를 넣을 수 있습니다. 상한은 고정값으로 시작해, 사용자 세그먼트별(재구매 성향이 강한 사용자 vs 탐색형 사용자)로 A/B를 통해 조정하거나 슬롯 할당 모듈이 사용자별로 결정하게 하는 방식을 고려할 수 있습니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#64</b> CAPTS: Channel-Aware, Preference-Aligned Trigger Selection for Multi-Channel Item-to-Item Retrieval (Kuaishou) — 다채널 리콜에서 트리거·채널을 선호 정렬로 고르는 문제. 리콜 중복·규모 제어와 맞닿아 있습니다.</li>
+<li><b>#54</b> An Industrial Framework for Personalized Serendipitous Recommendation in E-commerce (JD) — 익숙한 아이템 쏠림을 줄이고 의외성을 높이려는 이커머스 사례.</li>
+<li><b>#56</b> Navigating the Feedback Loop in Recommender Systems (Netflix) — 동질화 함정의 근본 원인인 피드백 루프를 다룹니다.</li>
+<li><b>#62</b> USD: A User-Intent-Driven Sampling and Dual-Debiasing Framework (Alibaba) — 같은 Alibaba 계열의 홈페이지 추천 편향 보정 사례.</li>
+<li><b>#76</b> Learning to Ride a Buy-Cycle (Microsoft) — 재구매 타이밍 모델링. "언제 다시 보여 줄 것인가"의 관점에서 보완적입니다.</li>
+</ul>
+
+</main>
+</body>
+</html>
