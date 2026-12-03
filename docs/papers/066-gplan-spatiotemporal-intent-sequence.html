@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative Spatiotemporal Intent Sequence Recommendation via Implicit Reasoning in Amap</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-04</span></div>
+<h1>Generative Spatiotemporal Intent Sequence Recommendation via Implicit Reasoning in Amap</h1>
+<p class="meta">Sicong Wang, Ruiting Dong, Yue Liu, Bowen Zheng, Jun Meng, Jie Li, Shuaijun Guo, Yu Gu, Fanyi Di, Xin Li (AMAP, Alibaba Group) · RecSys 2026 Industry 트랙</p>
+<div class="chips"><span>2026</span><span>Alibaba</span><span>Amap</span><span>Industry</span><span>생성형 추천</span><span>Implicit CoT 증류</span><span>반사실 DPO</span><span>LBS</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831861">10.1145/3773078.3831861</a> · arXiv: <a href="https://arxiv.org/abs/2605.28888">2605.28888</a> · PDF: <a href="https://arxiv.org/pdf/2605.28888v1">arXiv PDF</a> · 코드·데이터: <a href="https://github.com/alibaba/GPlan">github.com/alibaba/GPlan</a> · 수상: 없음 · 읽기 약 15분</p>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 핵심.</b> 지도 앱 홈 화면에서 "택시 → 호텔 체크인 → 호텔 근처 식당"처럼 시간·공간적으로 말이 되는 <i>의도(intent) 시퀀스</i>를 통째로 생성하는 과제(GSISR)를 정의하고, 대형 LLM의 추론 능력을 잠재 토큰으로 압축해 1.7B~4B 소형 모델에 옮긴 뒤(PICD), 맥락만 바꾼 반사실 쌍으로 DPO를 걸어(SC-DPO) 맥락에 민감한 계획을 만들게 한 GPlan을 제안합니다.</p>
+<p><b>풀려는 문제.</b> 기존 순차 추천은 다음 아이템 하나의 확률만 보므로 긴 시퀀스를 만들면 논리가 어긋나거나 같은 카드가 반복됩니다. LLM에 CoT로 계획을 짜게 하면 품질은 좋아지지만 지연이 1초를 넘고, 앱 고유의 시공간 제약(지금 공항에 있다, 호텔 예약이 있다)을 모르면 실행 불가능한 일정을 내놓습니다.</p>
+<p><b>핵심 아이디어.</b> (1) 교사 LLM이 쓴 구조화된 CoT의 각 블록(맥락 분석·전략·단계별 근거)을 학습 에폭마다 앞에서부터 하나씩 3개짜리 특수 토큰 묶음으로 바꿔 나가면, 학생 모델은 결국 짧은 잠재 접두부만 생성하고 바로 JSON 계획을 냅니다. 압축 진행 상태에 맞춰 학습률을 바꾸는 CALR로 잠재 구조가 깨지지 않게 합니다. (2) 같은 사용자에 시간·위치만 바꾼 반사실 맥락을 만들어 "이 맥락엔 이 계획, 저 맥락엔 저 계획"을 양방향으로 가르치되, 거절 응답을 무한히 깎아내리지 않도록 앵커·마진 상하한·중심 항을 추가합니다.</p>
+<p><b>주요 결과.</b> 1,000개 테스트셋에서 GPlan-4B는 Acc@1 62.7, NDCG@3 0.7759로 가장 강한 베이스라인 TIGER(44.2 / 0.6647)를 크게 앞섭니다. PICD는 명시적 CoT 대비 4B 기준 3.7배 빠르며(1.85s → 503ms), 1.7B 모델을 Amap 홈 화면 5% 트래픽에 14일 배포한 A/B에서 기존 CTR 랭커 대비 UV-CTR +0.87%, 도시 간 이동 슬라이스에서 +1.04%를 얻었습니다.</p>
+<p><b>한계와 질문.</b> 학습·평가 정답 대부분이 교사 LLM(Qwen3-235B)이 생성한 것이라 오프라인 지표는 "교사를 얼마나 잘 따라 하나"에 가깝다고 저자 스스로 인정합니다. SC-DPO의 오프라인 이득(ST 3.69→3.75)은 작고, 베이스라인은 파라미터 없이 도구 ID만 예측하므로 비교가 완전히 대칭적이지 않습니다. 온라인 이득도 1% 내외라 지연·서빙 비용 대비 가치는 조직마다 판단이 필요합니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론: 행동은 고립되지 않고 "흐름"을 이룬다</h3>
+<p>Amap(고덕지도) 홈 화면에는 에이전트가 사용자 프로필·과거 상호작용·현재 시공간 맥락을 보고 여러 도구(택시 호출, 목적지 탐색, 생활 서비스 등)를 호출한 결과가 카드 목록으로 나옵니다. 논문에서 <b>intent</b>는 "파라미터가 채워진 도구 호출"(예: 출발지·도착지가 있는 택시 호출)이고, <b>card</b>는 그 결과가 렌더링된 UI입니다. 따라서 모델의 출력은 카드 랭킹이 아니라 <i>순서 있는 intent 시퀀스</i>입니다.</p>
+<p>저자들은 실제 사용자 행동이 시공간 의존성을 가진 흐름이라고 봅니다. 출장으로 다른 도시에 막 도착한 사람은 "택시 → 호텔 체크인 → 근처 식당 → 호텔 복귀" 같은 연쇄를 밟습니다. 이를 하나의 통합 서비스로 추천하려면 시퀀스가 논리적으로 일관되고(앞 단계의 목적지가 뒤 단계의 출발점), 물리적으로 실행 가능해야 합니다. 이 과제를 <b>GSISR</b>(Generative Spatiotemporal Intent Sequence Recommendation)이라 이름 붙였습니다.</p>
+<p>기존 접근의 한계는 두 갈래입니다. 순차 추천 모델은 다음 아이템만 예측하므로 길게 생성하면 반복·모순이 생깁니다. LLM을 직접 쓰면 (1) CoT 추론의 지연이 서빙 요구를 넘고, (2) 앱 고유 제약을 몰라 "공항에 있는데 공항 근처 식당을 추천"하는 식의 <b>시공간 환각</b>을 일으킵니다. GPlan("Guess What You Plan")은 이 두 문제에 각각 PICD와 SC-DPO로 대응합니다. 공헌은 (a) GSISR 정의와 익명화 데이터셋 공개, (b) PICD+CALR, (c) SC-DPO 세 가지입니다.</p>
+
+<h3>2. 관련 연구</h3>
+<p><b>순차·생성형 추천.</b> SASRec·BERT4Rec 같은 Transformer 인코더, 잠재 다단계 연산을 도입한 ReaRec, 추천을 텍스트-투-텍스트로 통합한 P5, 시맨틱 ID를 자기회귀로 디코딩하는 TIGER, 산업 규모로 키운 HSTU 등이 있습니다. 이들은 아이템을 각각 독립적으로 점수화하는 반면, GSISR은 뒤 행동이 앞 행동의 파라미터와 맥락에 의존하는 "파라미터화된 순서열"을 평가해야 한다는 점이 다릅니다.</p>
+<p><b>효율적 추론과 선호 정렬.</b> CoT를 작은 모델로 증류하는 연구 중 상당수는 학생도 여전히 추론 텍스트를 출력해서 길이를 줄이지 못합니다. 최근에는 추론을 잠재 표현으로 옮기는 흐름이 있습니다. 은닉 상태를 교사 추론에 맞추는 ICoT-KD, 학습 중 추론 토큰을 점진적으로 지우는 Stepwise Internalization, 고정 길이 "contemplation token"으로 바꾸는 CCoT, 명시·암묵 모드를 공유하는 CODI, 마지막 층 은닉 상태를 다음 입력으로 재사용하는 Coconut 등입니다. 이들은 얼마나 대체하는지, 점진적인지, 잠재 슬롯이 벡터 하나인지 토큰열인지로 구분됩니다. 선호 정렬에서는 보상 모델 없이 쌍 데이터로 학습하는 DPO가 대표적이지만, 위치 기반 서비스에서는 문장으로는 그럴듯한 계획이 시공간 제약을 어길 수 있어 별도 목적함수가 필요하다는 것이 저자들의 문제의식입니다.</p>
+
+<h3>3. 문제 정의와 데이터 구축</h3>
+<p>입력 맥락은 \( X = \{u, H, s, E\} \)입니다. \(u\)는 사용자 프로필, \(H\)는 상호작용 이력, \(s\)는 시공간 맥락(시각, 위치, 도시, 평일·휴일 등), \(E\)는 호출 가능한 도구 집합(intent library)입니다. 출력은 \( Y = \{a_1,\dots,a_n\} \)이고 각 \( a_k = (v_k, p_k) \)에서 \(v_k \in E\)는 도구, \(p_k\)는 그 인자입니다. 학습 목표는 직렬화된 시퀀스에 대한 표준 자기회귀 로그우도 최대화입니다.</p>
+\[ \theta^* = \arg\max_\theta \sum_{(X,Y)\in D} \sum_{t=1}^{T} \log P(y_t \mid y_{<t}, X; \theta) \]
+<p>여기서 \(T\)는 \(Y\)를 토큰열로 펼쳤을 때 길이, \(y_t\)는 \(t\)번째 토큰입니다. 수식 자체는 평범한 언어 모델 학습이고, 핵심은 데이터 \(D\)의 각 정답이 시공간 제약과 도구 간 논리적 의존성을 만족하도록 만들어졌다는 점입니다.</p>
+<p>논문이 든 예시가 직관적입니다. 오후 3시 B시 공항에 막 내린, B시 호텔을 예약한 사용자에게 GPlan은 "호텔로 택시 → 체크인 알림 → 호텔 근처 음식 → 호텔 근처 여가 → 도시 관광지"를 냅니다. 반면 리스트형 베이스라인은 앞 두 개는 같지만 이후 카드를 여전히 <i>현재 위치(공항)</i> 기준으로 점수화해 공항 근처 음식, 대중교통, 날씨 같은 일반 카드로 흐릅니다. 앵커 intent가 정해지면 뒤 POI의 기준점을 실제 도착지로 옮기는 것이 시퀀스 생성의 가치라는 주장입니다.</p>
+<p><b>HITL 데이터 합성.</b> 실제 LBS 로그는 희소하고 노이즈가 많아 그대로 쓰기 어렵습니다. 그래서 (1) 대규모 로그에서 도시 간 도착, 진행 중인 택시·호텔 주문처럼 다단계 수요를 암시하는 "고가치 트리거"를 뽑고, (2) Amap 도메인 전문가가 이를 보정해 "Intent–Environment–Logic" 삼중항 1,000개의 시드셋을 만들고, (3) Qwen3-235B-A22B 교사가 시드를 few-shot 예시로 삼아 추론 경로 \(R\)과 시퀀스 \(Y\)를 생성합니다. 생성물은 세 단계 규칙 필터를 거칩니다. 형식(JSON 파싱, 길이), 스키마(정해진 도구만, 필수 인자 존재, 열거형 값 허용 범위), 논리 불변식(뒤 단계가 참조하는 목적지 등이 앞 단계에서 생성되었는지, 택시 같은 상호배타적 이동 intent는 최대 한 번)입니다. 후보의 28.9%가 걸러져 최종 10만 건이 됩니다. 같은 필터가 평가 시 모든 모델 출력의 최소 유효성 검사로도 쓰입니다.</p>
+<p>저자들은 정답 출처의 한계를 분명히 밝힙니다. 대부분의 학습·평가 정답이 교사 생성물이므로 오프라인 지표는 "교사 정렬 충실도와 데이터셋 정의상 실행 가능성"으로 읽어야 하며, 이를 보완하려고 정답을 보지 않는 LLM 심판 평가와 온라인 A/B를 덧붙였다고 합니다.</p>
+
+<h3>4-1. PICD: 점진적 Implicit CoT 증류</h3>
+<p><b>구조화된 CoT.</b> 교사는 <code>&lt;THOUGHT&gt;</code> 안에 <code>&lt;CONTEXT&gt;</code>(맥락 분석), <code>&lt;STRATEGY&gt;</code>(계획 전략), 그리고 계획의 각 항목마다 <code>&lt;STEP_i&gt;</code>(그 intent를 추천하는 이유)를 쓴 뒤 JSON 계획을 냅니다. 품질엔 좋지만 이 텍스트를 매번 생성하는 비용이 서빙 지연을 초과합니다.</p>
+<p><b>잠재 다중 토큰 골격.</b> PICD는 각 의미 블록 전체를 \(K\)개의 예약 특수 토큰으로 대체하고 바깥 <code>&lt;THOUGHT&gt;</code> 래퍼만 남깁니다. \(K=3\)일 때 완전히 잠재화된 접두부는</p>
+\[ \Phi(R) = \texttt{<THOUGHT>}\; C\; S\; T_1 \cdots T_{|Y|}\; \texttt{</THOUGHT>} \]
+<p>입니다. \(C=(c_a,c_b,c_c)\)는 맥락 블록, \(S=(s_a,s_b,s_c)\)는 전략 블록, \(T_i=(t_{i,a},t_{i,b},t_{i,c})\)는 \(i\)번째 단계 블록을 대신하는 서로 다른 어휘 토큰입니다. 토큰은 고정된 기호일 뿐이지만, 모델이 그 위치에서 계산하는 은닉 상태가 원래 블록의 의미를 담도록 학습됩니다. \(K=3\)을 고른 이유는 한 단계에 "도구 선택·인자 지정·앞 intent와의 연결"이라는 세 측면이 있기 때문이라고 설명하며, 이를 하이퍼파라미터가 아닌 구조적 선택으로 고정합니다. 계획 길이가 샘플마다 다르므로 블록 수도 \( B = 2 + |Y| \)로 샘플마다 달라지고, 패딩 없이 동적으로 추적합니다.</p>
+<p><b>전방 점진 압축.</b> 총 \(N\) 에폭 동안 CONTEXT → STRATEGY → STEP_1 → STEP_2 … 순으로 블록을 하나씩 잠재 토큰으로 바꿉니다. \(b(e)\)를 에폭 \(e\) 시작 시 압축된 앞쪽 블록 수라 하면, 학습은 \(b=0\)(전체 텍스트 CoT), \(0<b<B\)(앞 \(b\)개만 잠재, 나머지는 텍스트), \(b \ge B\)(완전 잠재)의 세 단계를 지납니다. 짧은 계획을 가진 샘플은 더 일찍 완전 잠재 단계에 도달합니다. "먼저 상황 파악, 다음 전략, 다음 구체 단계"라는 계획의 자연스러운 순서와 맞춘 것입니다.</p>
+<p><b>비정상(non-stationary) 증류 문제와 CALR.</b> 압축이 진행될수록 모델이 맞혀야 하는 대상이 바뀝니다. 일반적인 코사인 감쇠는 잠재 구조를 다 배우기 전에 학습률을 줄여버려, 출력 접두부에 삼중항 반복·누락·순서 뒤바뀜이 생깁니다. 상수 학습률은 구조는 안정되지만 최종 잠재 입력 위에서 JSON을 다듬는 저학습률 구간이 없습니다. CALR은 둘을 나눕니다.</p>
+\[ \eta(t) = \begin{cases} \eta_{\text{struct}} & g(t) \le B^\star \;\;(\text{구조 습득}) \\ \eta_{\text{polish}} \cdot \text{cosine}(t - t^\star) & g(t) > B^\star \;\;(\text{의미 다듬기}) \end{cases} \]
+<p>\(g(t)\)는 학습 스텝 \(t\)에서의 전역 압축 단계, \(B^\star\)는 전환 기준으로 학습셋 블록 수 \(B\)의 90백분위인 9로 잡았습니다. 즉 대부분 샘플이 완전 잠재 접두부를 한 번 이상 본 뒤에야 학습률을 낮춥니다. \(t^\star\)는 다듬기 단계의 첫 스텝이며, 본 실험에서 \(\eta_{\text{struct}}=5\times10^{-6}\), \(\eta_{\text{polish}}=1\times10^{-6}\)입니다.</p>
+<p><b>구간 정규화 손실.</b> 압축이 진행되면 CoT 토큰 수가 급감하므로 토큰 평균 교차 엔트로피를 쓰면 JSON 부분의 상대 비중이 단계마다 요동칩니다. 그래서 CoT 구간과 JSON 구간을 각각 토큰 평균한 뒤 반반 섞습니다: \( \mathcal{L} = \tfrac12(\mathcal{L}_{\text{cot}} + \mathcal{L}_{\text{json}}) \). 단계에 따라 가중치를 바꾸는 방식도 시도했으나 CALR이 있으면 일관된 이득이 없어 기본값은 1:1입니다.</p>
+
+<h3>4-2. SC-DPO: 시공간 반사실 DPO</h3>
+<p>SFT만으로는 "같은 사용자라도 평일 출근길, 주말 밤, 위치가 바뀌면 계획이 달라져야 한다"는 조건부 의존성이 강제되지 않습니다. SC-DPO는 이를 사후 학습으로 가르칩니다.</p>
+<p><b>반사실 쌍 구성.</b> 각 앵커 샘플에 원래 맥락 \(x\)와 반사실 맥락 \(x'\)를 만듭니다. 둘은 프로필·장기 행동·주요 이력을 공유하고 현재 시각·위치·도시·평일/주말·휴일 여부만 다릅니다. 각 맥락에 대해 교사가 만든, 필터를 통과한 계획이 있습니다. \(x\) 아래에서는 \(x\)용 계획이 chosen, \(x'\)용 계획이 rejected이고, \(x'\) 아래에서는 반대로 묶어 <i>양방향</i>으로 만듭니다. 거절 응답 \(y^-\)는 나쁜 계획이 아니라 "맥락이 안 맞는" 계획일 뿐이므로, 대칭 구성이 있어야 모델이 "반사실 계획을 피하라"가 아니라 "맥락에 맞춰라"를 배웁니다.</p>
+<p><b>왜 바닐라 DPO가 부족한가.</b> 표준 DPO는 승자·패자 로그우도 차이를 계속 벌리도록 유도하므로 \( \pi_\theta(y^-\mid x) \)를 끝없이 낮출 수 있습니다. 그러면 다른 맥락에서는 정답인 계획 자체의 생성 능력, 즉 SFT로 얻은 계획 능력이 훼손됩니다.</p>
+<p><b>보상 이동량.</b> 참조 정책 \(\pi_{\text{ref}}\)(SFT 모델) 대비 각 응답의 이동을</p>
+\[ r^{+} = \beta_{\text{DPO}}\big(\log \pi_\theta(y^+\mid x) - \log \pi_{\text{ref}}(y^+\mid x)\big),\quad r^{-} = \beta_{\text{DPO}}\big(\log \pi_\theta(y^-\mid x) - \log \pi_{\text{ref}}(y^-\mid x)\big) \]
+<p>로 정의합니다. \(\beta_{\text{DPO}}\)는 온도입니다. 그리고 네 항을 조합합니다.</p>
+<ul>
+<li><b>선호 항</b> \( \mathcal{L}_{\text{DPO}} = -\log \sigma(r^+ - r^-) \): 표준 DPO와 같이 맞는 계획이 더 높게 평가되도록 합니다. \(\sigma\)는 시그모이드.</li>
+<li><b>참조 앵커</b> \( \mathcal{L}_{\text{anchor}} = \max(0, \delta - r^+)^2 \): 맞는 계획의 확률이 SFT 모델보다 의미 있게 떨어지면 벌점. 본 실험에서 \(\delta=0\)이므로 "\(y^+\) 확률은 최소한 유지"라는 조건입니다. 패자를 깎기 위해 승자까지 함께 끌어내리는 DPO의 흔한 부작용을 막습니다.</li>
+<li><b>마진 상하한</b> \( \text{gap}=r^+-r^- \)에 대해 \( \mathcal{L}_{\text{gap},\ell} = \max(0, \gamma_\ell - \text{gap})^2 \), \( \mathcal{L}_{\text{gap},h} = \max(0, \text{gap} - \gamma_h)^2 \): 마진이 양수이되 \([\gamma_\ell, \gamma_h]\) 범위를 넘지 않게 합니다. 아래·위 위반에 다른 가중치를 줄 수 있습니다.</li>
+<li><b>중심 항</b> \( \text{center}=\tfrac12(r^+ + r^-) \)에 대해 \( \mathcal{L}_{\text{center}} = (\text{center} - m)^2 \), \(m=0\): 쌍 전체의 평균 이동이 참조에서 멀어지지 않게 해 "\(y^-\)는 원래 나쁘다"는 전역 신호가 새어 들어가지 않게 합니다.</li>
+</ul>
+\[ \mathcal{L}_{\text{SC-DPO}} = \mathcal{L}_{\text{DPO}} + \lambda_a \mathcal{L}_{\text{anchor}} + \lambda_{g,\ell}\mathcal{L}_{\text{gap},\ell} + \lambda_{g,h}\mathcal{L}_{\text{gap},h} + \lambda_c \mathcal{L}_{\text{center}} \]
+<p>직관적으로 gap과 center를 함께 고정하면 \(r^+\)와 \(r^-\)가 0을 중심으로 대칭적으로 조금씩만 벌어집니다. 즉 "맞는 쪽을 조금 올리고 안 맞는 쪽을 조금 내리는" 국소적·조건부 선호만 허용하는 셈입니다.</p>
+
+<h3>5. 실험</h3>
+<p><b>설정.</b> 10만 intent 흐름 중 1,000개를 테스트로 둡니다. 베이스라인은 SASRec, BERT4Rec, ReaRec(다음 intent ID 예측)와 P5, TIGER(intent ID를 텍스트·시맨틱 토큰으로 자기회귀 디코딩)입니다. 이들은 파라미터 슬롯을 내지 못하므로 도구 수준 일치로만 평가됩니다. GPlan은 Qwen3 1.7B·4B 백본, PICD 13에폭, \(K=3\), \(B^\star=9\)를 씁니다. SC-DPO는 PICD-CALR 체크포인트에서 시작해 1에폭, 학습률 \(2\times10^{-7}\), \(\beta_{\text{DPO}}=0.20\), \(\lambda_a=5\), \([\gamma_\ell,\gamma_h]=[0.10,0.20]\), \(\lambda_{g,\ell}=10\), \(\lambda_{g,h}=2\), \(\lambda_c=3\)입니다.</p>
+<p><b>지표.</b> Acc@1(홈 UI에서 가장 중요한 첫 intent 정확도), NDCG@3, 그리고 정규화 편집 유사도 NES입니다.</p>
+\[ \text{NES}(\hat S, S^*) = 1 - \frac{D(\hat S, S^*)}{\max(|\hat S|, |S^*|)} \]
+<p>\(D\)는 가중 레벤슈타인 거리로 삽입·삭제 1.0, 다른 도구로 치환 1.0, 같은 도구에 인자만 다르면 0.3입니다. 1에 가까울수록 구조가 정답과 비슷합니다. 추가로 PICD 전용 진단인 <b>Latent-Valid</b>를 씁니다. 출력 접두부가 \(C, S, T_1,\dots,T_{|Y|}\) 순서를 지키고, 반복·뒤바뀜이 없고, 원시 XML 태그가 남지 않고, 단계 수가 JSON 계획 길이와 같아야 통과하는 엄격한 합격/불합격 검사입니다.</p>
+<p><b>주요 결과(Table 1 핵심).</b></p>
+<table>
+<tr><th>모델</th><th>Acc@1</th><th>NDCG@3</th></tr>
+<tr><td>SASRec</td><td>36.1</td><td>0.5865</td></tr>
+<tr><td>ReaRec</td><td>42.9</td><td>0.6442</td></tr>
+<tr><td>TIGER</td><td>44.2</td><td>0.6647</td></tr>
+<tr><td>GPlan-1.7B</td><td>60.5</td><td>0.7450</td></tr>
+<tr><td>GPlan-4B</td><td>62.7</td><td>0.7759</td></tr>
+</table>
+<p>GPlan-4B는 TIGER보다 Acc@1이 18.5%p 높고, 1.7B도 4B 성능 대부분을 유지합니다. 저자들은 순차 모델이 복잡한 시공간 제약과 논리 의존성을 잡지 못한다고 해석합니다. 다만 베이스라인이 사용자·맥락 텍스트를 LLM처럼 풍부하게 쓰지 못하는 구조라는 점도 감안해야 합니다.</p>
+<p><b>LLM 심판 평가.</b> GPT-4o(temperature 0)가 정답을 보지 않고 사용자 맥락과 후보 계획만 보고 Flow(첫 intent가 가장 급한 필요를 맞히고 이후가 이를 이어가는가), Logic(도착 → 현장 → 사후 같은 서비스 생애주기 순서인가), Spatiotemporal(도구·인자가 현재 시각·POI·주문 상태에 맞는가)을 1~5점으로 채점합니다. "안전하지만 일반적인" 계획을 3점 기본값으로 두고, 3점을 넘으려면 긍정 증거가 필요하게 보정해 점수가 5점에 몰리는 것을 막았습니다. 파라미터가 없는 베이스라인에는 적용할 수 없어 GPlan 계열 안에서만 비교합니다. 저자들도 맥락을 표면적으로만 언급한 계획에 심판이 후한 점수를 줄 위험이 남는다고 인정합니다.</p>
+<p><b>학습 전략 절제(Table 2, GPlan-4B).</b> Direct-SFT(추론 없음) Acc@1 61.2 / Overall 3.43, CoT-SFT(명시 추론) 62.3 / 3.60, PICD 62.6 / 3.62, PICD+SC-DPO 62.7 / 3.64. PICD는 추론 텍스트를 없앴는데도 라벨 지표가 CoT-SFT와 비슷하고 심판 세 축 모두 소폭 높습니다. SC-DPO를 더하면 ST 축이 3.69 → 3.75로 오르고 다른 축·라벨 지표는 유지됩니다(Logic은 3.62 → 3.59로 약간 하락).</p>
+<p><b>학습률 절제(Table 3).</b> 코사인 LR은 Acc@1 62.4로 경쟁력 있지만 Latent-Valid가 0.0입니다. 모델이 잠재 골격을 우회하고 JSON만 그럴듯하게 만든다는 뜻입니다. 상수 LR은 Latent-Valid 1.0이지만 Acc@1 62.1, NDCG@3 0.7575로 가장 낮고, CALR은 Latent-Valid 1.0에 Acc@1 62.6, NDCG@3 0.7726으로 둘의 장점을 모두 얻습니다.</p>
+<p><b>DPO 손실 절제(Table 4).</b> PICD만: Acc@1 62.6, ST 3.69, Overall 3.62. 바닐라 DPO 추가: 62.1, 3.60, 3.51로 <i>모든 축이 하락</i>. SC-DPO 추가: 62.7, 3.75, 3.64. 같은 반사실 쌍이라도 제약 없는 DPO는 \(y^-\)를 무작정 깎아 계획 능력을 해친다는 저자들의 주장을 뒷받침합니다.</p>
+<p><b>추론 지연(Table 5, H20 GPU 2장, QPS 10, 그리디).</b> 1.7B: Direct-SFT 299ms, CoT-SFT 1.06s, PICD 366ms. 4B: 437ms, 1.85s, 503ms. PICD는 4B에서 CoT 대비 3.7배 빠르고 추론 없는 SFT와 큰 차이가 없습니다.</p>
+<p><b>온라인 A/B.</b> GPlan-1.7B를 기존 CTR 기반 랭킹 모델과 14일간 비교했습니다. 홈 트래픽 5%(약 600 QPS)의 일반 슬라이스에서 UV-CTR +0.87%, 타 도시 맥락이 활성화된 사용자만 모은 별도 5% 슬라이스에서 +1.04%입니다. 시퀀스 계획이 중요한 고가치 시공간 시나리오에서 이득이 더 크다는 해석입니다.</p>
+
+<h3>6. 결론</h3>
+<p>저자들은 GSISR을 정식화하고, PICD(다중 토큰 잠재 골격 + CALR)로 LLM 수준 계획을 서빙 가능한 지연으로 옮기고, SC-DPO(앵커·마진 경계·중심 이동 항)로 SFT 능력을 해치지 않으면서 맥락 조건부 선호를 주입했다고 정리합니다. 향후 과제로 강화학습과 다회차 사용자 피드백을 통한 개인화·장기 적응을 듭니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>Chain-of-Thought(CoT)</b>: LLM이 최종 답 전에 중간 추론을 텍스트로 쓰게 하는 방식. 정확도를 높이지만 출력 토큰이 늘어 지연이 커집니다.</li>
+<li><b>Implicit / Latent CoT</b>: 추론 텍스트 대신 소수의 특수 토큰이나 은닉 상태에서 추론이 일어나도록 학습하는 기법. Stepwise Internalization, CCoT, Coconut 등이 대표적입니다.</li>
+<li><b>지식 증류(Knowledge Distillation)</b>: 큰 교사 모델의 출력(여기서는 추론+계획)을 정답 삼아 작은 학생 모델을 학습시키는 것. 이 논문은 교사의 "추론 과정"까지 압축된 형태로 옮깁니다.</li>
+<li><b>커리큘럼 학습</b>: 쉬운 형태에서 어려운 형태로 학습 데이터를 점진적으로 바꾸는 전략. PICD의 블록 단위 점진 압축이 이에 해당하며, 목표가 변하므로 학습률 스케줄과의 상호작용이 문제가 됩니다.</li>
+<li><b>DPO(Direct Preference Optimization)</b>: 보상 모델 없이 (선호, 비선호) 응답 쌍과 참조 정책만으로 정책을 직접 최적화하는 방법. 암묵적 보상은 \( \beta \log(\pi_\theta/\pi_{\text{ref}}) \)입니다.</li>
+<li><b>반사실(Counterfactual) 데이터</b>: 다른 조건은 고정하고 관심 변수(여기선 시간·위치)만 바꾼 가상의 입력. 모델이 그 변수에 실제로 반응하는지 학습·검증하는 데 씁니다.</li>
+<li><b>시맨틱 ID / TIGER</b>: 아이템을 RQ-VAE 등으로 양자화한 코드열로 표현하고 이를 자기회귀로 생성해 검색하는 생성형 추천 방식.</li>
+<li><b>편집 거리(Levenshtein)</b>: 한 시퀀스를 다른 시퀀스로 바꾸는 최소 삽입·삭제·치환 비용. NES는 이를 길이로 정규화해 유사도로 바꾼 것입니다.</li>
+<li><b>LLM-as-a-Judge</b>: 강한 LLM이 루브릭에 따라 출력 품질을 채점하는 평가 방식. 확장성은 좋지만 표면적 단서에 속는 편향 위험이 있습니다.</li>
+<li><b>LBS(Location-Based Service)</b>: 위치 정보를 기반으로 한 서비스. 추천 결과가 물리적으로 실행 가능해야 한다는 제약이 일반 콘텐츠 추천보다 강합니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li><b>[사실]</b> GPlan 학습 데이터의 시드셋 규모와 최종 데이터셋 규모, 그리고 규칙 필터가 제거한 비율은?
+<details><summary>정답 보기</summary>시드셋은 도메인 전문가가 보정한 1,000개 "Intent–Environment–Logic" 삼중항, 최종 데이터셋은 10만 건, 필터로 제거된 비율은 28.9%입니다.</details></li>
+<li><b>[사실·객관식]</b> PICD에서 블록 하나를 대체하는 잠재 토큰 수 \(K\)와, 계획 길이가 \(|Y|\)일 때 블록 수 \(B\)는? ① K=1, B=|Y| ② K=3, B=2+|Y| ③ K=3, B=|Y| ④ K=5, B=2+|Y|
+<details><summary>정답 보기</summary>② \(K=3\), \(B=2+|Y|\). 2는 CONTEXT와 STRATEGY 블록입니다.</details></li>
+<li><b>[사실]</b> 온라인 A/B에서 서빙한 모델 크기, 기간, 두 슬라이스의 UV-CTR 상승폭은?
+<details><summary>정답 보기</summary>GPlan-1.7B, 14일. 일반 슬라이스(5% 트래픽, 약 600 QPS) +0.87%, 도시 간 이동 슬라이스(별도 5%) +1.04%. 비교 대상은 기존 CTR 기반 랭킹 모델입니다.</details></li>
+<li><b>[원리]</b> 코사인 학습률 스케줄이 PICD에서 문제가 되는 이유와 CALR이 이를 어떻게 해결하는지 설명하세요.
+<details><summary>정답 보기</summary>점진 압축으로 예측 대상이 계속 바뀌는데, 코사인은 잠재 토큰의 의미를 다 배우기 전에 학습률을 낮춰 반복·누락·순서 뒤바뀜 같은 구조 오류를 남깁니다(Latent-Valid 0.0). CALR은 전역 압축 단계가 \(B^\star=9\)(블록 수의 p90)에 이를 때까지 높은 상수 LR로 구조를 습득시키고, 이후 낮은 LR의 코사인으로 JSON 계획을 다듬습니다.</details></li>
+<li><b>[원리]</b> SC-DPO에서 반사실 쌍을 양방향(x에서는 y+ 선호, x′에서는 반대)으로 만드는 이유는?
+<details><summary>정답 보기</summary>거절 응답은 전역적으로 나쁜 계획이 아니라 다른 맥락에서는 정답인 계획입니다. 한 방향만 학습하면 모델이 "그 계획 자체를 피하라"를 배울 수 있지만, 양방향이면 맥락이 바뀔 때 선호도 뒤집혀야 하므로 "맥락에 맞춰라"를 배우게 됩니다.</details></li>
+<li><b>[원리]</b> gap 항과 center 항을 함께 쓰면 \(r^+\), \(r^-\)는 어떤 형태로 움직이도록 제약되나요? 앵커 항은 추가로 무엇을 막나요?
+<details><summary>정답 보기</summary>gap은 \(r^+-r^-\)를 [0.10, 0.20] 범위로, center는 \((r^++r^-)/2\)를 0 근처로 묶으므로 두 값이 0을 중심으로 대략 대칭적으로 조금만 벌어집니다(맞는 쪽 약간 상승, 안 맞는 쪽 약간 하락). 앵커는 \(r^+ < \delta(=0)\)일 때 벌점을 주어, 마진을 벌리려고 맞는 계획의 확률까지 SFT 모델보다 낮추는 것을 막습니다.</details></li>
+<li><b>[결과 해석]</b> Table 3에서 코사인 LR은 Acc@1 62.4로 상수 LR(62.1)보다 높은데도 저자들이 채택하지 않은 이유는?
+<details><summary>정답 보기</summary>Latent-Valid가 0.0이라 출력 접두부가 의도한 잠재 골격을 따르지 않습니다. 모델이 잠재 추론 인터페이스를 우회해 JSON만 맞춘 것이므로, 구조화된 implicit CoT라는 설계 의도(그리고 그것이 주는 해석·제어 가능성)를 잃습니다. CALR은 구조를 지키면서 라벨 지표도 가장 좋습니다.</details></li>
+<li><b>[결과 해석]</b> 바닐라 DPO를 붙였을 때 모든 지표가 PICD보다 하락한 현상은 무엇을 시사하나요?
+<details><summary>정답 보기</summary>반사실 쌍의 패자는 다른 맥락에서 유효한 계획이므로, 무제한으로 그 확률을 낮추면 일반적인 계획 생성 능력까지 손상된다는 저자들의 가설과 맞습니다(Acc@1 62.6→62.1, ST 3.69→3.60, Overall 3.62→3.51). SC-DPO의 정규화 항이 이를 막아 ST를 3.75로 올리면서 다른 지표를 유지했습니다.</details></li>
+<li><b>[비판]</b> 이 논문의 오프라인 평가에서 가장 큰 타당성 위협은 무엇이며, 저자들은 이를 어떻게 보완했나요? 그 보완이 충분한지 평가해 보세요.
+<details><summary>정답 보기</summary>정답 대부분이 교사 LLM 생성물이라, 오프라인 지표가 "사용자에게 좋은 추천"이 아니라 "교사 모방 정도"를 잴 수 있다는 점입니다. 또 베이스라인은 파라미터 없이 도구 ID만 평가됩니다. 보완으로 정답을 보지 않는 GPT-4o 심판과 온라인 A/B를 제시했습니다. 다만 심판은 GPlan 계열 안에서만 적용되고 표면적 맥락 언급에 속을 수 있으며, 차이도 0.0x 수준이라 통계적 유의성은 논문 참조가 필요합니다. A/B 이득(약 1%)이 가장 독립적인 증거입니다.</details></li>
+<li><b>[적용]</b> 여러분의 서비스(예: 커머스 홈, 여행 앱)에 PICD와 SC-DPO를 적용한다면 각각 어떤 조건에서 가치가 클지, 반사실 변수로 무엇을 쓸지 서술하세요.
+<details><summary>정답 보기</summary>예시 답: PICD는 LLM 추론이 품질을 분명히 올리지만 지연 예산이 수백 ms인 경우, 그리고 교사 추론을 블록 구조로 정리할 수 있을 때 유리합니다. SC-DPO는 맥락(시간대, 디바이스, 위치, 장바구니 상태, 시즌)에 따라 추천이 달라져야 하는데 SFT 모델이 맥락을 무시하는 경향이 보일 때 유용합니다. 커머스라면 "평일 점심/주말 밤", "장바구니에 상품 있음/없음", 여행 앱이라면 "출발 전/현지 도착 후"를 반사실 변수로 잡고 각 맥락의 정답 계획을 확보할 수 있어야 합니다. 정답 계획을 만드는 교사·필터 품질이 전체 성패를 좌우합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#67</b> Generative Spatiotemporal Intent Sequence Recommendation via Implicit Reasoning in Amap — papers.csv에 같은 논문이 다른 트랙/행으로 한 번 더 올라 있습니다.</li>
+<li><b>#168</b> Guess Where You Go: Generative Next Point-of-Interest Recommendation in Amap — 같은 Amap 팀 계열의 생성형 다음 POI 추천.</li>
+<li><b>#128</b> DPGR: Dual-Domain Spatiotemporal Generative Retrieval for Intent-Aware Local Life Service — 시공간 의도를 다루는 생성형 검색.</li>
+<li><b>#119</b> GRACE: Generative Recommendation via Journey-Aware Sparse Attention on Chain-of-Thought Tokens — 추천에서 CoT 토큰을 다루는 또 다른 설계.</li>
+<li><b>#65</b> From Exploitation to Balance: Efficient Retargeting Recommendation via DPO-Guided Slot Allocation — 추천에 DPO를 적용한 산업 사례(Alibaba).</li>
+<li><b>#171</b> Intent-Description Anchoring Bias in LLM-as-a-Judge Evaluation of Recommendation Systems — 이 논문이 의존한 LLM 심판 평가의 편향 문제.</li>
+</ul>
+
+</main>
+</body>
+</html>
