@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M2R: End-to-End Implicit Scenario Discovery for Multi-Scenario and Multi-Crowd Ranking</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-06</span></div>
+<h1>M2R: End-to-End Implicit Scenario Discovery for Multi-Scenario and Multi-Crowd Ranking</h1>
+<p class="meta">Yuanhang Zhou, Chaoqun Hou, Wenzheng Fang, Jiaqi Zheng, Cheng Guo, Tong Liu, Bo Zheng (Alibaba · Taobao) · RecSys 2026 Industry 트랙</p>
+<div class="chips"><span>2026</span><span>Alibaba</span><span>Taobao</span><span>Industry</span><span>멀티 시나리오</span><span>MoE</span><span>클러스터링 라우터</span><span>LoRA 전문가</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831882">10.1145/3773078.3831882</a> · arXiv: 없음 · PDF: <a href="https://doi.org/10.1145/3773078.3831882">ACM DL (CC BY 오픈 액세스)</a> · 수상: 없음 · 읽기 약 10분</p>
+<p class="meta">ACM DL에 실린 정식 제목은 "… Multi-Crowd Ranking <b>at Taobao</b>"입니다.</p>
+
+<div class="callout warn">원문 미확보: 초록 기반 작성. 논문은 CC BY 오픈 액세스로 ACM DL에 실려 있지만, 이 실행 환경에서는 ACM DL 접근이 차단되었고 arXiv·Semantic Scholar·OpenAlex에도 받을 수 있는 PDF 사본이 없었습니다. 아래 내용은 공식 초록에 적힌 사실과, 멀티 시나리오 MoE·클러스터링·LoRA에 대한 일반적 배경 지식으로 구성한 것입니다. 수식은 이 계열 방법의 <b>표준적인 형태</b>를 보여 주는 설명용이며, 논문의 정확한 정의·하이퍼파라미터·오프라인 실험 수치는 "논문 참조"로 둡니다. 초록에 나오는 수치는 온라인 A/B 결과 세 개뿐입니다.</div>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 핵심.</b> 멀티 시나리오 랭킹에서 "어떤 샘플이 어떤 시나리오에 속하는가"를 비즈니스 규칙(트래픽이 들어온 화면 ID 등)에 맡기지 말고, 데이터 분포를 보고 학습하는 <b>클러스터링 라우터</b>가 정하게 하자는 것입니다. 이 라우터는 추천 손실과 함께 end-to-end로 학습되고, 기존 MoE 기반 멀티 시나리오 백본에 그대로 끼울 수 있습니다.</p>
+<p><b>풀려는 문제.</b> 타오바오 같은 이커머스에는 성격이 다른 쇼핑 시나리오가 수십 개 있습니다. 규칙으로 시나리오를 자르면 두 가지가 동시에 틀어집니다. 서로 다른 시나리오에 있지만 사실상 비슷한 샘플은 억지로 갈라 놓고, 한 시나리오 안에 섞인 서로 다른 분포(예: 다른 사용자 집단, 즉 crowd)는 하나로 뭉뚱그립니다. 최근 연구도 시나리오 사이를 합치는 쪽만 다루거나, 비지도 클러스터링을 써서 경계가 흐릿해지고 프로토타입이 붕괴하는 문제를 겪었다고 저자들은 지적합니다.</p>
+<p><b>핵심 아이디어.</b> 세 가지 축입니다. (1) 샘플을 데이터에 따라 "암묵적 시나리오(implicit scenario)"로 나누는 라우터를 두고, 이를 MoE의 게이트 자리에 꽂는 플러그인으로 만듭니다. (2) 클러스터링을 비지도로 따로 돌리지 않고 추천 신호와 함께, 클러스터링을 의식한 보조 손실 두 개를 더해 공동 최적화합니다. 추천 성능에 도움이 되는 방향으로 클러스터가 다듬어지니 경계가 흐려 생기는 부정적 전이가 줄어든다는 직관입니다. (3) 전문가를 무거운 MLP 대신 저랭크 LoRA 모듈로 만들어, 전문가 수를 수백 개로 늘려도 파라미터는 크게 늘지 않게 합니다.</p>
+<p><b>주요 결과.</b> 초록에 공개된 것은 타오바오 온라인 A/B입니다. 롱테일 마케팅 시나리오 21개 전체 주문 수 <b>+6.3%</b>, 핵심 채널 淘宝秒杀(Taobaomiaosha)의 주문 수 <b>+2.1%</b>, 百亿补贴(Baiyibutie)의 GMV <b>+8.8%</b>입니다. 오프라인 AUC 비교, 베이스라인 목록, 절제 실험 수치는 원문을 확인하지 못해 여기서는 다루지 못합니다(논문 참조).</p>
+<p><b>한계와 남는 질문.</b> 클러스터 수(=암묵적 시나리오 수)를 어떻게 정하는지, 학습된 클러스터가 시간이 지나면 의미가 바뀌는지(드리프트), 새 시나리오가 생길 때 콜드 스타트를 어떻게 처리하는지는 초록만으로 알 수 없습니다. 또 개선 폭이 롱테일 시나리오에서 가장 크다는 점은 "데이터가 적은 시나리오가 비슷한 샘플을 빌려 쓰는 효과"를 시사하지만, 대형 시나리오가 손해를 보지 않는지도 확인이 필요합니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<p class="meta">원문 섹션 구조를 확인하지 못했기 때문에, 초록이 제시한 문제 → 세 가지 기여 → 결과 순서에 맞춰 재구성했습니다.</p>
+
+<h3>1. 배경 — 멀티 시나리오 랭킹이 왜 "기본값"이 되었나</h3>
+<p>대형 이커머스 앱은 홈 피드, 검색 결과, 타임 세일, 보조금 채널, 각종 기획전처럼 여러 "판"을 동시에 운영합니다. 판마다 모델을 따로 만들면 데이터가 적은 판은 학습이 부실하고, 운영 비용이 판 수만큼 늘어납니다. 그래서 하나의 모델이 모든 판의 데이터를 함께 쓰되 판별로 조금씩 다른 동작을 하게 만드는 <b>멀티 시나리오 모델링</b>이 업계 표준이 됐습니다. STAR, PEPNet, 그리고 MMoE·PLE 계열을 시나리오 축에 적용한 구조가 대표적입니다.</p>
+<p>이들 대부분은 "시나리오 ID"를 주어진 정답으로 봅니다. 게이트나 시나리오 전용 타워가 이 ID를 받아 어떤 파라미터를 쓸지 정하는 식입니다. M2R은 바로 이 전제, 즉 <i>시나리오 경계는 비즈니스가 정한 대로가 맞다</i>는 가정을 문제 삼습니다.</p>
+
+<h3>2. 문제 정의 — 규칙 기반 분할의 두 가지 오류</h3>
+<p><b>시나리오 간 과분할.</b> 예를 들어 "타임 세일"과 "보조금 채널"은 화면은 다르지만, 가격에 민감한 사용자가 할인 상품을 사는 행동이라는 점에서 분포가 꽤 비슷할 수 있습니다. 규칙 분할은 이런 샘플을 서로 다른 전문가로 보내 서로 배울 기회를 막습니다. 특히 롱테일 시나리오는 샘플이 적어 손해가 큽니다.</p>
+<p><b>시나리오 내 과소분할.</b> 반대로 한 시나리오 안에도 신규 사용자와 충성 고객, 저가 탐색형과 브랜드 지향형처럼 반응이 전혀 다른 집단(crowd)이 섞여 있습니다. 시나리오 ID 하나로는 이 이질성을 구분할 수 없습니다. 제목의 "Multi-Crowd"가 이 지점을 가리킵니다.</p>
+<p>저자들은 기존 대안도 두 갈래로 정리합니다. 시나리오 사이를 묶어 주는 집계(aggregation) 연구는 첫 번째 오류만 다루고, 비지도 클러스터링으로 샘플을 묶는 연구는 두 오류를 모두 겨냥하지만 감독 신호가 없어 <b>경계가 흐릿한 클러스터</b>와 <b>프로토타입 붕괴</b>(여러 프로토타입이 같은 점으로 모이거나 일부 클러스터에만 샘플이 쏠림)를 자주 겪는다는 것입니다.</p>
+
+<h3>3. 방법 ① — 암묵적 시나리오 라우터</h3>
+<p>M2R의 첫 구성요소는 샘플 표현을 보고 \(K\)개의 암묵적 시나리오 중 어디에 속하는지 (부드럽게) 할당하는 라우터입니다. 이 계열의 표준적인 형태는 학습 가능한 프로토타입 \(\{\mathbf{c}_k\}_{k=1}^{K}\)와의 유사도에 softmax를 씌우는 것입니다.</p>
+\[ p_{k}(\mathbf{x}) = \frac{\exp\big(\mathrm{sim}(\mathbf{z}(\mathbf{x}), \mathbf{c}_k)/\tau\big)}{\sum_{j=1}^{K} \exp\big(\mathrm{sim}(\mathbf{z}(\mathbf{x}), \mathbf{c}_j)/\tau\big)} \]
+<p>여기서 \(\mathbf{x}\)는 한 샘플(사용자·상품·컨텍스트 피처), \(\mathbf{z}(\mathbf{x})\)는 그 샘플의 임베딩, \(\mathbf{c}_k\)는 \(k\)번째 암묵적 시나리오의 중심(프로토타입), \(\mathrm{sim}\)은 코사인 유사도 같은 유사도 함수, \(\tau\)는 할당을 얼마나 뾰족하게 만들지 정하는 온도입니다. \(p_k\)가 곧 "이 샘플이 \(k\)번 시나리오에 속할 확률"입니다.</p>
+<p>초록이 강조하는 점은 이 라우터가 <b>plug-and-play</b>라는 것입니다. 기존 MoE 기반 멀티 시나리오 모델에서 시나리오 ID를 받던 게이트 자리에 이 할당 확률을 넣으면 됩니다. 시나리오 ID 같은 규칙 정보를 피처로 함께 줄 수는 있지만, 최종 분할은 분포가 결정합니다. 그 결과 다른 화면의 비슷한 샘플은 같은 클러스터로 모이고(시나리오 간 협력), 한 화면 안의 다른 집단은 다른 클러스터로 갈립니다(시나리오 내 이질성).</p>
+
+<h3>4. 방법 ② — 추천 신호와 함께 하는 end-to-end 학습</h3>
+<p>비지도 클러스터링의 약점은 "추천을 잘하는 데 유용한 분할"이 아니라 "임베딩 공간에서 뭉쳐 보이는 분할"을 찾는다는 점입니다. M2R은 라우터를 랭킹 손실(예: CTR/CVR 이진 교차 엔트로피)과 함께 역전파로 학습합니다. 전체 목적함수는 대략 다음 꼴입니다.</p>
+\[ \mathcal{L} = \mathcal{L}_{\text{rec}} + \lambda_1 \mathcal{L}_{\text{aux},1} + \lambda_2 \mathcal{L}_{\text{aux},2} \]
+<p>\(\mathcal{L}_{\text{rec}}\)은 추천 예측 손실, \(\mathcal{L}_{\text{aux},1}, \mathcal{L}_{\text{aux},2}\)는 초록이 말하는 "클러스터링을 의식한 보조 손실 두 개", \(\lambda_1, \lambda_2\)는 그 가중치입니다. 초록은 두 보조 손실의 정확한 정의를 밝히지 않았습니다(논문 참조).</p>
+<p>다만 초록이 겨냥한 두 실패 양상, 곧 흐릿한 경계와 프로토타입 붕괴를 고려하면 이런 손실이 흔히 하는 역할을 짐작해 볼 수는 있습니다. 하나는 각 샘플의 할당이 한 클러스터에 분명하게 쏠리도록(엔트로피를 낮추거나 프로토타입에 끌어당기는) 경계를 선명하게 하는 쪽이고, 다른 하나는 프로토타입끼리 서로 멀어지게 하거나 배치 전체에서 클러스터 사용량이 고르게 퍼지도록 해 붕괴를 막는 쪽입니다. 예컨대 배치 평균 할당 \(\bar{p}_k\)의 엔트로피를 키우는 균형 항은 다음처럼 쓸 수 있습니다.</p>
+\[ \mathcal{L}_{\text{balance}} = \sum_{k=1}^{K} \bar{p}_k \log \bar{p}_k, \qquad \bar{p}_k = \frac{1}{B}\sum_{i=1}^{B} p_k(\mathbf{x}_i) \]
+<p>\(B\)는 배치 크기입니다. 이 값이 작을수록(음의 엔트로피) 클러스터가 고르게 쓰입니다. <b>이 식은 개념 설명용 예시이며 M2R의 실제 손실과 같다는 보장은 없습니다.</b> 핵심은, 추천 손실이 함께 흐르기 때문에 "예측을 돕는 방향으로" 클러스터가 정렬되고, 그 덕분에 경계 모호성이 낳는 부정적 전이가 줄어든다는 저자들의 주장입니다.</p>
+
+<h3>5. 방법 ③ — 파라미터 효율적인 LoRA 전문가</h3>
+<p>암묵적 시나리오를 잘게 나누려면 전문가도 많아야 합니다. 그런데 MoE 전문가 하나가 수백만 파라미터짜리 MLP라면 전문가 수백 개는 서빙이 불가능합니다. M2R은 전문가를 공유 가중치 위의 저랭크 보정으로 표현합니다.</p>
+\[ E_k(\mathbf{h}) = \big(W_0 + B_k A_k\big)\,\mathbf{h}, \qquad B_k \in \mathbb{R}^{d \times r},\; A_k \in \mathbb{R}^{r \times d},\; r \ll d \]
+<p>\(W_0\)는 모든 전문가가 공유하는 기본 가중치, \(B_k A_k\)는 \(k\)번째 전문가만의 저랭크(랭크 \(r\)) 보정, \(\mathbf{h}\)는 입력 은닉 벡터, \(d\)는 은닉 차원입니다. 전문가 하나당 추가 파라미터가 \(d^2\)이 아니라 \(2dr\)로 줄어듭니다. 최종 출력은 라우터 확률로 가중합한 \(\sum_k p_k(\mathbf{x})\,E_k(\mathbf{h})\) 형태가 됩니다.</p>
+<p>초록에 따르면 이 방식으로 전문가 풀을 <b>수백 개</b>까지 키우면서도 예측 정확도를 유지하고 파라미터 수를 크게 줄였습니다. 구체적인 랭크 \(r\), 전문가 수, 파라미터 절감 비율은 논문 참조입니다. 같은 Alibaba 계열의 MLoRA(#201)가 도메인별 LoRA로 멀티 도메인 CTR을 다룬 것과 맥이 닿아 있지만, M2R은 LoRA 모듈을 "규칙 도메인"이 아닌 "학습된 암묵적 시나리오"에 붙인다는 점이 다릅니다.</p>
+
+<h3>6. 실험 — 온라인 A/B</h3>
+<p>초록이 밝힌 배포 결과는 타오바오의 세 지점입니다.</p>
+<table>
+<tr><th>대상</th><th>지표</th><th>개선</th></tr>
+<tr><td>롱테일 마케팅 시나리오 21개 전체</td><td>주문 수</td><td>+6.3%</td></tr>
+<tr><td>淘宝秒杀 (Taobaomiaosha, 핵심 채널)</td><td>주문 수</td><td>+2.1%</td></tr>
+<tr><td>百亿补贴 (Baiyibutie)</td><td>GMV</td><td>+8.8%</td></tr>
+</table>
+<p>해석해 보면, 데이터가 적은 롱테일 시나리오 묶음에서 주문 개선 폭이 핵심 채널보다 세 배가량 큽니다. 이는 암묵적 시나리오 분할이 "작은 판이 비슷한 큰 판의 샘플을 빌려 쓰게 만드는" 효과를 낸다는 저자들의 동기와 일관됩니다. 다만 비교 기준(어떤 운영 모델 대비인지), 실험 기간, 트래픽 비율, 통계적 유의성, 오프라인 데이터셋·베이스라인·AUC 수치·절제 결과는 확인하지 못했습니다(논문 참조).</p>
+
+<h3>7. 정리와 시사점</h3>
+<p>M2R의 메시지는 "시나리오는 입력이 아니라 학습 대상이다"로 요약됩니다. 실무적으로는 세 가지가 매력적입니다. 기존 MoE 백본을 갈아엎지 않고 라우터만 바꾸면 되고, 클러스터링을 별도 오프라인 파이프라인으로 돌릴 필요가 없으며, LoRA 전문가로 전문가 수 확장 비용을 억제했다는 점입니다. 반대로 학습된 클러스터는 해석이 어렵고, 운영자가 "이 클러스터가 무엇을 뜻하는지" 모니터링할 도구가 필요해진다는 숙제가 남습니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>멀티 시나리오 모델링</b>: 여러 노출 지면(시나리오)의 데이터를 하나의 모델로 함께 학습하되, 지면별 차이를 반영하는 구조를 두는 방식. 데이터 공유와 지면별 특화 사이의 균형이 핵심입니다.</li>
+<li><b>MoE(Mixture-of-Experts)</b>: 여러 하위 네트워크(전문가)의 출력을 게이트가 정한 가중치로 합치는 구조. 추천에서는 MMoE·PLE가 멀티태스크·멀티 시나리오에 널리 쓰입니다.</li>
+<li><b>라우터/게이트</b>: 입력마다 어떤 전문가를 얼마나 쓸지 정하는 작은 네트워크. M2R은 이것을 클러스터 할당기로 바꿨습니다.</li>
+<li><b>부정적 전이(negative transfer)</b>: 성격이 다른 데이터를 같은 파라미터로 학습할 때 서로의 성능을 깎아 먹는 현상. 클러스터 경계가 흐리면 다른 분포의 샘플이 같은 전문가를 공유해 이 현상이 생깁니다.</li>
+<li><b>프로토타입 붕괴</b>: 프로토타입 기반 클러스터링에서 여러 중심이 한 점으로 모이거나 대부분의 샘플이 소수 클러스터로 쏠려, 사실상 클러스터 수가 줄어드는 현상.</li>
+<li><b>Soft assignment와 온도 τ</b>: 샘플을 한 클러스터에 딱 배정하지 않고 확률로 나누는 방식. τ가 작을수록 원-핫에 가까워집니다.</li>
+<li><b>LoRA(Low-Rank Adaptation)</b>: 큰 가중치 행렬을 고정하거나 공유하고, 그 위에 저랭크 행렬 곱 \(BA\)만 추가로 학습하는 기법. 파라미터와 메모리를 크게 아낍니다.</li>
+<li><b>Crowd(사용자 군)</b>: 같은 시나리오 안에서도 행동 패턴이 다른 사용자 집단. 시나리오 ID만으로는 구분되지 않는 이질성의 원천입니다.</li>
+<li><b>GMV</b>: 총 거래액. 주문 수와 달리 객단가 변화까지 반영하므로, 보조금 채널처럼 고가 상품 비중이 큰 곳에서 함께 보고됩니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li><b>[사실]</b> M2R이 비판하는 "규칙 기반 시나리오 분할"의 두 가지 문제는 무엇인가?
+<details><summary>정답 보기</summary>(1) 서로 다른 시나리오에 있는 비슷한 샘플을 강제로 떼어 놓아 시나리오 간 협력을 막는 것, (2) 한 시나리오 안의 이질적인 분포(서로 다른 사용자 군)를 포착하지 못하는 것입니다.</details></li>
+<li><b>[사실]</b> 다음 중 초록에 보고된 온라인 결과가 <i>아닌</i> 것은? ① 롱테일 시나리오 21개 주문 +6.3% ② 淘宝秒杀 주문 +2.1% ③ 百亿补贴 GMV +8.8% ④ 홈 피드 CTR +3.0%
+<details><summary>정답 보기</summary>④. 홈 피드 CTR 수치는 초록에 없습니다. 나머지 세 개가 공개된 A/B 결과입니다.</details></li>
+<li><b>[사실]</b> M2R의 전문가는 어떤 형태로 구현되며, 그 덕분에 전문가 수를 어느 정도까지 늘릴 수 있다고 하는가?
+<details><summary>정답 보기</summary>파라미터 효율적인 LoRA 전문가로 구현되고, 전문가 풀을 수백 개 규모로 늘리면서도 정확도를 유지하고 파라미터 수를 크게 줄였다고 합니다.</details></li>
+<li><b>[원리]</b> 비지도 클러스터링을 먼저 돌리고 그 결과를 시나리오 ID처럼 쓰는 2단계 방식과 비교할 때, end-to-end 공동 최적화의 이점은?
+<details><summary>정답 보기</summary>2단계 방식은 임베딩 공간에서 뭉쳐 보이는 분할을 찾을 뿐 추천 성능과 정렬되어 있지 않고, 감독 신호가 없어 경계가 흐려지거나 프로토타입이 붕괴하기 쉽습니다. 추천 손실을 함께 역전파하면 예측에 도움이 되는 방향으로 클러스터가 다듬어져, 경계 모호성이 일으키는 부정적 전이가 줄어듭니다.</details></li>
+<li><b>[원리]</b> 클러스터링 보조 손실이 막아야 할 두 가지 실패 양상을 들고, 각각을 막는 손실이 일반적으로 어떤 방향으로 작동할지 설명하라.
+<details><summary>정답 보기</summary>흐릿한 경계에는 샘플 할당을 한 클러스터로 분명히 쏠리게(할당 엔트로피를 낮추거나 프로토타입으로 끌어당기게) 하는 항이, 프로토타입 붕괴에는 프로토타입 사이를 벌리거나 배치 전체에서 클러스터 사용량을 고르게 만드는 항이 쓰입니다. M2R 보조 손실 두 개의 정확한 정의는 원문을 확인해야 합니다.</details></li>
+<li><b>[원리]</b> 은닉 차원이 d=512, LoRA 랭크가 r=8일 때, 전문가 하나당 추가 파라미터는 전체 행렬 전문가에 비해 몇 분의 1인가? (편향 항 무시)
+<details><summary>정답 보기</summary>전체 행렬은 d²=262,144개, LoRA는 2dr=8,192개이므로 1/32입니다. (이 숫자는 계산 연습용 가정이며 논문의 실제 설정이 아닙니다.)</details></li>
+<li><b>[결과 해석]</b> 롱테일 시나리오 묶음의 주문 개선(+6.3%)이 핵심 채널(+2.1%)보다 큰 이유를 M2R의 설계와 연결해 설명하라.
+<details><summary>정답 보기</summary>롱테일 시나리오는 자체 샘플이 적어 규칙 분할에서는 전용 파라미터가 부실하게 학습됩니다. 분포 기반 라우팅은 이들 샘플을 비슷한 분포의 다른 시나리오 샘플과 같은 클러스터로 묶어 데이터를 빌려 쓰게 하므로, 데이터 부족이 심한 곳일수록 이득이 큽니다. 핵심 채널은 원래 데이터가 풍부해 개선 여지가 상대적으로 적습니다.</details></li>
+<li><b>[결과 해석]</b> 百亿补贴에서는 주문 수가 아니라 GMV(+8.8%)가 보고되었다. 이 지표 선택에서 읽을 수 있는 점과 주의할 점은?
+<details><summary>정답 보기</summary>보조금 채널은 고가 상품 비중이 커서 거래액이 핵심 목표이기 때문으로 볼 수 있습니다. 다만 채널마다 다른 지표를 보고하면 서로 비교하기 어렵고, 해당 채널의 주문 수 변화나 다른 지표가 어땠는지는 초록만으로 알 수 없으므로 유리한 지표만 골랐을 가능성도 열어 두고 원문을 확인해야 합니다.</details></li>
+<li><b>[비판]</b> 학습된 암묵적 시나리오를 운영 환경에 둘 때 생길 수 있는 리스크 두 가지를 들어 보라.
+<details><summary>정답 보기</summary>예: (1) 해석 가능성 — 운영자가 각 클러스터의 의미를 알기 어려워 장애·지표 하락의 원인 분석이 힘듭니다. (2) 드리프트·안정성 — 재학습 때마다 클러스터 구성이 바뀌거나 프로모션 시즌에 분포가 급변하면 라우팅이 흔들릴 수 있습니다. 그 밖에 새 시나리오의 콜드 스타트, 클러스터 수 K 선택 문제도 있습니다.</details></li>
+<li><b>[적용]</b> 여러분 서비스에 이미 시나리오 ID 기반 MMoE가 있다면, M2R식 라우터를 도입할 때 어떤 순서로 검증하겠는가?
+<details><summary>정답 보기</summary>예: ① 기존 게이트를 유지한 채 라우터 할당 분포만 학습해 클러스터와 시나리오 ID의 교차표를 살펴, 시나리오 간 병합·시나리오 내 분할이 실제로 일어나는지 확인합니다. ② 오프라인에서 시나리오별 AUC를 비교하되 롱테일 시나리오와 대형 시나리오를 따로 봅니다. ③ 클러스터 사용량 분포·할당 엔트로피를 대시보드로 만들어 붕괴를 감시합니다. ④ LoRA 랭크와 전문가 수를 바꿔 가며 지연·메모리를 측정한 뒤 소량 트래픽 A/B로 넘어갑니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#68</b> Heterogeneous Ranking in Industrial-Scale Recommender Systems: A Case Study — 이질성 신호로 MMoE 게이트와 전문가 출력을 조절한 Google Discover 사례. "규칙 신호를 게이트에 주는" 접근이라 M2R과 대비하기 좋습니다. (<a href="068-heterogeneous-ranking-discover.html">페이지</a>)</li>
+<li><b>#201</b> MLoRA: Multi-Domain Low-Rank Adaptive Network for CTR Prediction — 도메인별 LoRA로 멀티 도메인 CTR을 푼 선행 연구. M2R의 LoRA 전문가 아이디어의 바로 앞 단계입니다.</li>
+<li><b>#215</b> Loss Harmonizing for Multi-Scenario CTR Prediction — 시나리오 간 손실 불균형을 다룬 멀티 시나리오 연구.</li>
+<li><b>#103</b> UniTraj: Cross-Domain Long-Sequence Modeling for Commercial Recommendation — 여러 도메인 행동을 하나의 시퀀스 모델로 다루는 교차 도메인 접근.</li>
+<li><b>#269</b> Beyond Immediate Click: Engagement-Aware and MoE-Enhanced Transformers for Sequential Movie Recommendation — MoE를 랭킹 모델에 접목한 또 다른 사례.</li>
+</ul>
+
+</main>
+</body>
+</html>
