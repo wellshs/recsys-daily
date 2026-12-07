@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pairwise Ranking Outperforms Single-Action RL for Offline Explanation Selection: A Practical Lesson</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-08</span></div>
+<h1>Pairwise Ranking Outperforms Single-Action RL for Offline Explanation Selection: A Practical Lesson</h1>
+<p class="meta">Tanay Chowdhury, Saeideh Shahrokh Esfahani (Amazon, 공동 1저자) · RecSys 2026 Reproducibility &amp; Practice Notes(R&amp;P Notes) 트랙</p>
+<div class="chips"><span>2026</span><span>Amazon</span><span>R&amp;P Notes</span><span>설명 가능한 추천</span><span>LLM 설명 생성</span><span>LambdaRank</span><span>PPO·GRPO·DPO</span><span>원스텝 밴딧</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3841274">10.1145/3773078.3841274</a> · arXiv: <a href="https://arxiv.org/abs/2608.18531v2">2608.18531v2</a> · PDF: <a href="https://arxiv.org/pdf/2608.18531v2">arXiv PDF</a> · 코드: <a href="https://github.com/amazon-science/XplainRecommendation">amazon-science/XplainRecommendation</a> (CC-BY-NC-4.0) · 수상: 없음 · 읽기 약 12분</p>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 핵심.</b> 후보마다 정답 점수가 다 붙어 있는 "원스텝 밴딧"형 선택 문제에서는 PPO·GRPO·DPO 같은 RL보다 LightGBM LambdaRank 같은 평범한 pairwise learning-to-rank가 더 잘 된다는 실무 교훈입니다. RL은 한 번에 하나의 행동만 뽑아 그 보상만 학습에 쓰지만, LTR은 모든 후보의 라벨을 한꺼번에 씁니다.</p>
+<p><b>풀려는 문제.</b> XRec, G-Refer 같은 LLM 기반 설명 가능한 추천은 요청마다 LLM이 설명 문장을 생성하므로 수백 ms 지연과 트래픽에 비례하는 비용이 듭니다. 수만 QPS 서비스에서 이 구조는 부담이 큽니다. 저자들은 "생성"과 "선택"을 떼어 내, 생성은 오프라인에서 미리 하고 요청 시점에는 고르기만 하자고 제안합니다.</p>
+<p><b>핵심 아이디어.</b> (user, item) 쌍마다 프롬프트 스타일 6종 × LLM 2종으로 설명 후보 \(K\)개를 미리 만들어 캐시합니다. 각 후보를 30차원 특징으로 바꾸고, CPU 위의 작은 선택기가 점수를 매겨 argmax를 내보냅니다. 학습 시에는 모든 후보에 BERTScore-F1 라벨이 있으므로 이 문제는 "라벨이 빽빽한(dense-label) 랭킹 문제"가 되고, 그래서 LTR이 유리합니다.</p>
+<p><b>주요 결과.</b> XRec Google Local 2,958쌍에서 LambdaRank가 BERTScore-F1 0.500을 기록해, 논문에 보고된 G-Refer 8B(0.4592)와 XRec(0.4311)을 넘었습니다. RL 계열 순서는 PPO(0.4581) &lt; GRPO(0.4703) &lt; DPO(0.4749) &lt; 증류 A+B(0.4767) &lt; 증류 A(0.4817) &lt; LambdaRank(0.5003)이고, 5시드 표준편차가 0.003 이하라 순서가 통계적으로 안정적입니다. 서빙은 GPU 없이 p99 100 ms 미만, 전체 재구축 비용은 약 15달러입니다.</p>
+<p><b>한계와 남는 질문.</b> 최적화 목표가 BERTScore-F1(LLM이 만든 참조 문장과의 유사도)이라 "사용자에게 실제로 좋은 설명"과는 거리가 있습니다. MovieLens 결과는 참조 문장도 LLM이 만든 300쌍이라 두 번째 벤치마크가 아닌 내부 일관성 확인 수준이고, 온라인 A/B는 없습니다. 보상이 다단계이거나 후보별로 분해되지 않는 경우에도 LTR이 이길지는 열린 질문입니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론 — 왜 "요청마다 LLM 호출"을 없애려 하나</h3>
+<p>추천 결과 옆에 "왜 이걸 추천했는지" 한두 문장을 붙이는 기능은 신뢰도를 높이는 수단으로 점점 흔해지고 있습니다. 공개 벤치마크의 최신 기준선은 두 가지입니다. XRec은 GNN으로 만든 선호 표현을 LLM에 넣어 설명을 쓰고, G-Refer는 협업 필터링 이웃을 그래프에서 검색해 8B LLM으로 설명을 합성합니다. 둘 다 BERTScore가 높지만, 매 요청 LLM을 돌려야 한다는 같은 비용 구조를 가집니다.</p>
+<p>저자들은 이 복잡도를 요청 경로에서 오프라인 경로로 옮깁니다. 후보 풀을 미리 만들어 두면 실험 측면에서도 이점이 생깁니다. 후보가 고정되어 있고, 후보마다 라벨(참조 설명과의 BERTScore-F1)이 붙어 있으며, 같은 30차원 특징을 받는 선택기라면 무엇이든 꽂아 공정하게 비교할 수 있습니다. 이 "깨끗한 실험대" 위에서 9가지 선택기를 겨룬 것이 이 논문의 본체입니다.</p>
+<p>저자들이 강조하는 해석은 "알고리즘의 우열"이 아니라 "구조의 차이"입니다. RL이 본질적으로 나쁘다는 게 아니라, 이 문제에 관습적으로 쓰는 RL 정식화가 이미 존재하는 라벨 대부분을 버린다는 것입니다.</p>
+
+<h3>2. 문제 설정과 2단계 프레임워크</h3>
+<p><b>목표.</b> 각 쌍 \((u,i)\)에 대해 벤치마크가 제공하는 참조 설명 \(e^{*}_{u,i}\)가 있고, 지연 예산 안에서 BERTScore-F1을 최대화하는 설명 \(e_{u,i}\)를 내는 것이 목표입니다. BERTScore는 roberta-large 인코더에 baseline rescaling을 적용한 버전으로, XRec·G-Refer가 논문 표에 쓴 것과 같은 설정입니다.</p>
+<p><b>오프라인 단계 — 후보 풀.</b> Amazon Bedrock의 Nova Lite와 Claude Haiku 두 모델에 6가지 프롬프트 스타일을 적용합니다. (A) 검색 근거 기반 바꿔 쓰기, (B) 검색 근거 기반 합성, (C) 가장 가까운 학습 이웃 2개를 예시로 넣는 2-shot, (D) 리뷰 근거 CoT, (E) 적대적 다듬기, (F) 25~33단어로 길이를 맞춘 합성입니다. Google Local에서는 \(K=40\), 리뷰가 없는 MovieLens에서는 C·D·E를 빼서 \(K=18\)입니다.</p>
+<p><b>특징화.</b> 후보 \(c\)는 30차원 벡터 \(\phi(c\mid u,i)\)로 바뀝니다. 네 묶음으로 나뉩니다.</p>
+<ul>
+<li><b>참조 측 검색(6)</b>: 학습 참조 문장들의 중심·고득점 예시와의 코사인, SBERT 상위 5 이웃과의 최대 코사인, 그 이웃들과의 BERTScore 평균·최대·표준편차.</li>
+<li><b>질의–후보 관련도(4)</b>: 사용자·아이템 프로필 임베딩과의 코사인, cross-encoder(ms-marco MiniLM) 로짓. \((u,i)\)를 직접 보는 특징은 이것뿐입니다.</li>
+<li><b>언어·출처(10)</b>: 단어·문자 수, "The user would enjoy…" 같은 상투적 시작 여부, 숫자·긍정어·문장 수, 개체명 여부, 근거 리뷰의 평점·길이, 풀 내 검색 순위.</li>
+<li><b>출처 표시(10)</b>: 스타일 A~F와 생성 모델 원-핫, 근거 리뷰와 사용자 프로필·과거 참조의 코사인. 어떤 스타일·모델이 점수가 잘 나오는지 프롬프트를 손으로 고치지 않고 데이터로 배우게 하려는 장치입니다.</li>
+</ul>
+<p>RL 변형은 이 특징을 64차원 슬롯으로 제로 패딩하고 768차원 사용자·아이템 임베딩과 이어 붙여 상태 \(s\in\mathbb{R}^{1536+64K}\)를 만듭니다(\(K=40\)이면 4,096차원). LambdaRank는 30차원 특징을 바로 씁니다. 즉 모든 선택기가 같은 정보를 봅니다.</p>
+<p><b>온라인 단계.</b> 요청이 오면 캐시된 \(K\)개 후보에 점수를 매겨 argmax를 반환합니다. LightGBM은 1 ms 미만, RL용 MLP 정책은 CPU에서 20 ms 미만이며, 임베딩 조회를 포함한 전체 지연이 c5.2xlarge(8코어)에서 p99 100 ms 미만입니다. 요청 경로에 LLM도 GPU도 없습니다.</p>
+
+<h3>3. 선택기 9종</h3>
+<p>9종은 두 가족으로 나뉩니다. <b>KG 경로 가족</b>(3종)은 후보의 출처를 바꾸고 선택기는 PPO로 고정합니다. <b>오프라인 풀 가족</b>(6종)은 LLM 후보 풀을 고정하고 선택기를 바꿉니다.</p>
+
+<p><b>KG ① 온도 조절 랜덤 워크.</b> 사용자–아이템–엔티티 이종 그래프에서 다음 노드를 \(\exp(\cos(h_v,h_{\text{target}})/\tau)\)에 비례하는 확률로 고르며 경로를 최대 5개 뽑습니다. \(h_v\)는 노드 임베딩, \(h_{\text{target}}\)은 목표 아이템 임베딩, \(\tau\)는 온도입니다. 기본 \(\tau=0.5\)는 거의 탐욕적이라 \(\tau=1.5\)로 올려 경로를 다양하게 했습니다. 경로를 하나의 프롬프트로 문장화하고, PPO 정책이 10개 슬롯(빈 슬롯은 패딩) 중 하나를 고릅니다.</p>
+<p><b>KG ② 간선 비공유 경로 열거.</b> Menger 정리 식의 max-flow 분해로 서로 간선을 공유하지 않는 경로를 최대 5개 찾고, 부족하면 노드 비공유 경로 → 최단 경로 순으로 대체합니다. 다양성을 확률이 아니라 그래프 알고리즘으로 보장하는 결정적 버전입니다.</p>
+<p><b>KG ③ MMR 경로 + 이중 스타일.</b> 랜덤 워크로 20개를 뽑은 뒤 MMR(\(\lambda=0.7\))로 구조적으로 가장 다른 5개를 남기고, 각각을 사실형·개인 화법 두 프롬프트로 생성해 후보 10개를 만듭니다.</p>
+
+<p><b>풀 ① 구조 휴리스틱(학습 없음).</b> 목표 도달 가능성(가중치 30), 연속 노드 임베딩 코사인 평균(8), 노드 타입 다양성(6)을 합친 구조 점수 \(R_{\text{struct}}\)가 가장 높은 후보를 고릅니다. 학습된 선택기가 이것도 못 넘으면 학습이 아니라 특징화에 문제가 있다는 신호로 쓰는 하한선입니다.</p>
+<p><b>풀 ② LambdaRank.</b> LightGBM <code>lambdarank</code> 목적함수(트리 500개, 리프 31, 학습률 0.05)로, 후보별 BERTScore-F1을 5분위로 구간화한 라벨을 씁니다. Google Local 학습 5,000개 질의 그룹, 약 13만 개 후보 전체에 라벨이 있습니다. LambdaRank는 쌍 \((a,b)\)를 바꿨을 때의 NDCG 변화 \(|\Delta\mathrm{NDCG}_{ab}|\)로 쌍별 그래디언트에 가중을 주므로, 그룹 내 순서 전체를 학습 신호로 씁니다. 학습 목표(그룹 안에서 1등 고르기)와 배포 목표가 정확히 일치한다는 점이 저자들이 꼽는 핵심입니다.</p>
+<p><b>풀 ③ 단일 스텝 PPO + 적응형 엔트로피.</b> 선택을 한 스텝짜리 MDP로 봅니다. 256 은닉의 2층 정책망과 128 은닉의 2층 가치망(합쳐 약 108만 파라미터)을 clip \(\epsilon=0.2\), \(\gamma=0.99\), GAE \(\lambda=0.95\)로 500 에피소드 학습합니다. 보상은</p>
+\[ r = \alpha R_{\text{struct}} + (1-\alpha) R_{\text{sem}},\quad \alpha=0.1 \]
+<p>이고, \(R_{\text{sem}}\)은 고른 후보의 BERTScore-F1을 0~100으로 바꾼 값입니다. 구조 항은 선택을 붙잡아 두는 정도로만 작게 둡니다. 엔트로피 계수 \(\beta\)는 보상 개선이 0.01 미만으로 정체하면 ×1.5, 0.05 초과로 빠르면 ×0.7, 행동 엔트로피가 0.5 아래로 떨어지면 추가로 ×1.3 합니다. 학습 중 \(\beta\)는 0.10에서 약 0.02로, 선택 엔트로피는 약 2.3에서 약 0.17로 내려가 거의 결정적인 선택기로 수렴합니다. 그러나 롤아웃마다 뽑힌 행동 하나의 보상만 그래디언트에 들어가고 나머지 \(K-1\)개 라벨은 버려진다는 구조적 한계가 있습니다.</p>
+<p><b>풀 ④ GRPO.</b> 한 스텝 밴딧에서 가치망은 필요 없으므로 빼고, 이점(advantage)을 그룹 내 z-점수로 바꿉니다.</p>
+\[ A(s,a) = \frac{R_{\text{sem}}[i,a] - \mu_a\big(R_{\text{sem}}[i]\big)}{\sigma_a\big(R_{\text{sem}}[i]\big) + \epsilon} \]
+<p>\(R_{\text{sem}}[i,a]\)는 질의 그룹 \(i\)에서 행동 \(a\)를 골랐을 때의 보상, \(\mu_a,\sigma_a\)는 그 그룹의 <b>모든 \(K\)개 후보</b> 보상의 평균·표준편차, \(\epsilon\)은 0 나눗셈 방지 상수입니다. 하나만 샘플링해도 기준선이 그룹 전체 라벨에서 나오므로 신호가 조금 빽빽해집니다. 가치망은 두고 이점만 z-점수로 바꾼 절제 실험에서도 같은 +0.01 F1 상승이 나와, 이득의 원천은 정규화라고 확인합니다.</p>
+<p><b>풀 ⑤ DPO.</b> 상태마다 F1 차이가 \(\delta=2.0\)(0~100 스케일)보다 큰 선호쌍 \((a^{+},a^{-})\)을 최대 80개 뽑고, \(r_\theta(a\mid s)=\log\pi_\theta(a\mid s)-\log\pi_{\text{ref}}(a\mid s)\)로 둔 뒤</p>
+\[ \mathcal{L}(s,a^{+},a^{-}) = -\log\sigma\!\big(\beta_{\text{dpo}}\,[\,r_\theta(a^{+}\mid s) - r_\theta(a^{-}\mid s)\,]\big) \]
+<p>를 F1 차이로 가중해 최소화합니다. \(\pi_\theta\)는 학습 정책, \(\pi_{\text{ref}}\)는 학습 시작 시점의 무작위 초기화 MLP 스냅숏, \(\sigma\)는 시그모이드, \(\beta_{\text{dpo}}=0.1\)입니다. 로그비 형태 안에 참조 정책 쪽 KL 정규화가 암묵적으로 들어 있습니다. 상태당 여러 쌍을 쓰므로 PPO·GRPO보다 감독이 빽빽하고, 시드 간 표준편차 0.0006으로 RL 변형 중 가장 안정적이었습니다.</p>
+<p><b>풀 ⑥ 교사–학생 증류(A단계).</b> LambdaRank 교사의 그룹별 점수를 온도 \(T=1.0\) 소프트맥스로 분포화하고, 같은 MLP 학생이 이 분포와의 KL을 최소화하도록 200 에폭(Adam, 3×10⁻⁴) 학습합니다. F1 0.4817±0.0003으로 교사(0.5003)에 근접하지만, 소프트맥스가 상위 후보들에 확률을 고르게 퍼뜨려 교사의 날카로운 argmax를 완전히 재현하지 못합니다.</p>
+<p><b>풀 ⑦ 증류 + RL 미세조정(A+B단계).</b> A단계 학생 위에 GRPO 500 에피소드(학습률 1×10⁻⁴, \(\beta\in[0.05,0.005]\))를 얹었더니 오히려 0.4767로 떨어졌습니다(5시드 기준 10σ 이상). 엔트로피 보너스가 거의 수렴한 정책을 탐색 쪽으로 밀어내기 때문이며, 엔트로피 항을 빼면 하락폭의 절반 정도가 회복됩니다. RL 미세조정은 증류 결과가 최적에서 멀 때만 이득이라는 결론입니다.</p>
+
+<h3>4. 데이터셋과 평가 프로토콜</h3>
+<p><b>Google Local.</b> XRec이 공개한 분할(학습 94,663쌍, 테스트 3,000쌍)을 그대로 씁니다. 학습에서는 리뷰가 있는 아이템으로 걸러 5,000쌍을 결정적으로 샘플링하고, 테스트는 리뷰 미보유 42쌍을 빼 2,958쌍을 평가합니다. G-Refer가 공개한 예측 파일과 (uid, iid)와 참조 문장이 바이트 단위로 같음을 확인했습니다.</p>
+<p><b>MovieLens-1M.</b> Claude Sonnet 4.5로 만든 참조 설명 2,000개 중 학습 600, 테스트 300쌍을 씁니다. 후보 풀을 만든 모델보다 강한 모델을 "오라클"로 둬서, 같은 계열 모델로 생성하고 채점하는 순환을 피하려 했습니다. 공개 벤치마크가 없으므로 저자들 스스로 이 결과를 "논문 내부 일관성 증거"로만 읽으라고 합니다.</p>
+<p><b>지표.</b> 주 지표는 BERTScore-F1(XRec·G-Refer 평가 코드와 동일 설정), 보조로 BARTScore(bart-large-cnn에서 \(\log p(\text{참조}\mid\text{예측})\), 덜 음수일수록 좋음)와 USR(테스트 전체에서 서로 다른 출력의 비율, 템플릿 붕괴 감지용)을 씁니다. 표의 XRec·G-Refer 수치는 각 논문에 실린 값(3,000쌍 기준, 라이브러리 버전이 다를 수 있음)이라는 점을 저자들이 명시합니다.</p>
+
+<h3>5. 결과</h3>
+<p><b>헤드라인 비교(Google Local, BERTScore-F1 / USR).</b></p>
+<table>
+<tr><th>방법</th><th>F1</th><th>USR</th></tr>
+<tr><td>XRec (논문 수치)</td><td>0.4311</td><td>0.9993</td></tr>
+<tr><td>G-Refer 8B (논문 수치)</td><td>0.4592</td><td>1.0000</td></tr>
+<tr><td>KG 3종</td><td>0.3252~0.3265</td><td>1.000</td></tr>
+<tr><td>구조 휴리스틱</td><td>0.4444</td><td>–</td></tr>
+<tr><td>PPO / GRPO / DPO</td><td>0.4581 / 0.4703 / 0.4749</td><td>0.976 / 0.951 / 0.909</td></tr>
+<tr><td>증류 A+B / 증류 A</td><td>0.4767 / 0.4817</td><td>0.925 / 0.865</td></tr>
+<tr><td><b>LambdaRank</b></td><td><b>0.5003</b></td><td>0.808</td></tr>
+</table>
+<p>오프라인 풀 6종 모두 XRec을 넘고, PPO를 제외한 5종은 G-Refer도 넘습니다. 흥미로운 점은 F1이 높아질수록 USR이 낮아진다는 것입니다. 선택기가 날카로워질수록 "점수가 잘 나오는 비슷한 문장"으로 몰리는 경향을 보여 줍니다. BARTScore는 LambdaRank가 −3.327로 오프라인 풀 중 가장 좋았습니다.</p>
+<p><b>MovieLens-1M(F1).</b> 휴리스틱 0.2634, PPO 0.2816, GRPO 0.2830, DPO 0.2936, 증류 A+B 0.2831, 증류 A 0.2887, LambdaRank 0.3291입니다. 큰 순서는 유지되지만 DPO가 증류 A를 살짝 앞섭니다. 후보가 18개로 적어 쌍별 신호의 상대 정보량이 커졌기 때문이라고 해석합니다. KG 3종은 0.262~0.270입니다.</p>
+<p><b>시드 분산.</b> RL 변형의 5시드 표준편차는 두 데이터셋 모두 0.003 이하입니다. GRPO와 DPO의 차이 0.0046은 각 표준편차의 10배가 넘습니다. 저자들은 이 분야에서 단일 시드 비교가 흔하다는 점을 꼬집으며, 한 번의 실행만으로는 이 순서를 주장할 수 없었을 것이라고 말합니다.</p>
+<p><b>왜 LambdaRank가 이기나.</b> LambdaRank는 모든 RL 변형을 Google Local에서 0.02~0.04, MovieLens에서 0.04~0.05 차이로 앞섭니다. 질의당 40개 후보 모두에 라벨이 있고 쌍별 목적이 그것을 전부 쓰는 반면, RL은 한 롤아웃에 하나의 보상만 봅니다. 증류는 교사의 전체 순위를 소프트 라벨로 옮겨 격차 대부분을 메우지만, 남은 0.019는 소프트맥스 압축 손실입니다.</p>
+<p><b>KG 가족의 천장은 그래프가 정한다.</b> Google Local(노드 3.9만, 간선 32.9만, 엔티티 타입 12종 이상)에서는 KG 3종이 F1 0.325~0.327, MovieLens(노드 약 9.9천, 사용자와 영화 사이를 18개 장르 노드가 중개)에서는 0.262~0.270입니다. 코드가 같으니 약 0.06의 차이는 선택기가 아닌 그래프의 도달 가능 다양성 때문이라는 해석입니다. MovieLens에서는 거의 모든 경로가 장르 허브를 지나므로 다양한 경로를 찾기 어렵습니다.</p>
+<p><b>생성 모델 교체(Haiku 3 → Haiku 4.5).</b> 후보 풀을 Claude Haiku 4.5로 다시 만들어 전 과정을 재실행했더니, 모든 방법에서 F1이 0.001~0.006 떨어졌습니다(DPO −0.006은 약 6σ, 증류 A −0.004는 약 13σ로 잡음이 아님). 새 모델의 문장이 더 유창하고 다양해서, 상투적 표현이 많은 XRec 참조 문장과의 표면 일치가 줄었기 때문입니다. BARTScore는 ±0.007 안으로 사실상 변화가 없고, USR은 +0.018~+0.083 올랐습니다. 선택기 간 순위는 그대로라 선택기 설계는 풀과 독립적으로 결정할 수 있지만, 절대 F1은 생성기에 따라 달라집니다. 토큰 단가가 약 4배라 USR이 비즈니스 지표가 아니면 업그레이드를 권하지 않는다고 합니다.</p>
+<p><b>비용과 지연.</b> Google Local 전체 재구축(풀 생성, 특징화, 5시드 RL 스윕, 채점)은 c5.2xlarge CPU로 약 14시간, Bedrock 비용 약 15달러입니다. LambdaRank 모델은 약 1.7 MB로 단일 코어에서 1 ms 미만입니다. 공개 가격표로 추정하면 8B급 LLM 요청당 비용은 10⁻³ 달러 수준, 선택기는 10⁻⁶ 달러 수준으로 약 1,000배 차이입니다. 단, 이는 실측이 아닌 가격표 기반 추정이고, 지연도 실 트래픽이 아닌 합성 부하에서 잰 값입니다.</p>
+
+<h3>6. 논의 — 긍정 결과와 부정 결과</h3>
+<p>첫째 교훈은 "보상이 모든 후보에 대해 오프라인으로 계산 가능하다면 RL을 쓰기 전에 pairwise LTR을 기준선으로 돌려라"입니다. 둘째는 5시드 프로토콜로 0.002 F1 차이도 유의하게 구분된다는 점, 즉 단일 시드 비교를 경계하라는 것입니다.</p>
+<p>부정 결과도 솔직하게 정리합니다. 증류 후 RL 미세조정은 일관되게 성능을 떨어뜨렸고, 생성 모델 업그레이드도 F1을 소폭 낮췄습니다. 또 3B 생성 모델을 BERTScore-F1 보상으로 직접 RL 미세조정해 봤더니, 수백 스텝 만에 참조에 자주 나오는 "user enjoys"를 한 출력에 다섯 번 반복하는 보상 해킹이 나타났습니다. 생성과 선택을 분리하면 고정된 후보 중에서만 고르므로 이런 실패가 구조적으로 막힌다는 점이 이 프레임워크의 숨은 장점입니다.</p>
+<p>배포 관점의 메모도 있습니다. 리뷰가 없는 콜드스타트 아이템은 리뷰가 필요 없는 스타일(B, E, F)로 대체하고, 아이템 메타데이터가 크게 바뀌면 (uid, iid) 단위 배치 작업으로 풀을 갱신하며, 작은 선택기는 주·월 단위로 싸게 재학습할 수 있습니다. 실제 서비스 A/B에서의 드리프트는 아직 측정하지 않았습니다.</p>
+
+<h3>7. 관련 연구와 결론</h3>
+<p>초기 설명 가능 추천은 ID를 텍스트로 매핑하는 트랜스포머(PETER, PEPLER)나 KG 추론(PGPR, KGAT, KGIN)으로 설명을 만들었습니다. PGPR은 RL로 그래프를 탐색해 아이템을 랭킹하는 것이 목적이라 이 논문의 "미리 만든 설명 고르기"와는 문제가 다릅니다. DPO는 이 설정에서 안정적이지만, 같은 후보별 F1 라벨을 선호쌍으로 쪼개 쓰는 셈이라 라벨을 순위 목표로 바로 쓰는 LambdaRank에 상한이 막힌다는 것이 저자들의 정리입니다.</p>
+<p>결론적으로, 고정 후보 풀 + CPU 선택기 구조는 요청당 비용을 약 1,000배 줄이면서 F1에서도 기존 LLM 기반 방법을 넘습니다. 그리고 가장 강한 선택기는 RL이 아닌 LTR이었습니다. 다만 다단계 보상이나 후보별로 분해되지 않는 보상에서도 그런지는 열린 문제로 남깁니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>원스텝 밴딧(one-step bandit)</b>: 상태를 보고 행동 하나를 고르면 즉시 보상을 받고 에피소드가 끝나는 문제입니다. 미래 상태 전이가 없으므로 할인율·가치 함수 같은 RL 장치의 의미가 크게 줄어듭니다.</li>
+<li><b>Dense label vs. bandit feedback</b>: 일반적인 밴딧은 고른 행동의 보상만 관측합니다(부분 피드백). 이 논문처럼 모든 후보의 보상을 오프라인으로 계산할 수 있으면 완전 정보(full-information) 문제가 되어 지도 학습·LTR로 풀 수 있습니다.</li>
+<li><b>LambdaRank / LambdaMART</b>: 쌍별 RankNet 손실에 "두 항목을 바꾸면 NDCG가 얼마나 변하나"를 가중치로 곱한 그래디언트(λ)를 쓰는 LTR 방법입니다. LightGBM의 <code>lambdarank</code> 목적함수는 이를 그래디언트 부스팅 트리로 구현합니다.</li>
+<li><b>PPO</b>: 정책 비율을 \([1-\epsilon,1+\epsilon]\)으로 잘라 큰 업데이트를 막는 정책 경사 방법입니다. 가치망으로 기준선을 잡고 GAE로 이점을 추정합니다.</li>
+<li><b>GRPO</b>: DeepSeekMath에서 제안된 방식으로, 가치망 대신 같은 질의에 대한 여러 응답의 보상을 그룹 내에서 표준화해 이점으로 씁니다.</li>
+<li><b>DPO</b>: 보상 모델과 RL 없이, 선호쌍에 대한 로지스틱 손실로 정책을 바로 학습합니다. 참조 정책과의 로그비가 암묵적 보상 역할을 합니다.</li>
+<li><b>지식 증류(knowledge distillation)</b>: 큰 교사 모델의 소프트 출력 분포를 작은 학생이 따라 하도록 학습시키는 방법입니다. 온도가 높을수록 분포가 평평해집니다.</li>
+<li><b>BERTScore</b>: 두 문장의 토큰을 BERT류 임베딩으로 바꿔 코사인으로 짝지은 뒤 정밀도·재현율·F1을 계산하는 생성 품질 지표입니다. baseline rescaling은 점수 범위를 읽기 쉽게 다시 맞춘 것입니다.</li>
+<li><b>BARTScore / USR</b>: BARTScore는 BART가 예측 문장에서 참조 문장을 생성할 로그우도이고, USR은 출력 중 서로 다른 문장의 비율로 "모두 같은 템플릿 문장"이 되는 붕괴를 잡아냅니다.</li>
+<li><b>MMR(Maximal Marginal Relevance)</b>: 관련도는 높으면서 이미 고른 것과는 덜 비슷한 항목을 차례로 고르는 다양화 재정렬 기법입니다. \(\lambda\)로 관련도와 다양성의 비중을 조절합니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li><b>[사실]</b> 이 프레임워크에서 요청 시점(online)에 실제로 일어나는 일로 가장 알맞은 것은? ① LLM이 설명을 생성 ② KG에서 경로를 새로 탐색 ③ 캐시된 K개 후보에 선택기가 점수를 매겨 argmax 반환 ④ GPU에서 BERTScore 계산
+<details><summary>정답 보기</summary>③. 후보 생성과 특징화는 모두 오프라인에서 끝나고, 요청 경로는 캐시 조회 + CPU 선택기 한 번의 순전파뿐입니다. 그래서 GPU 없이 p99 100 ms 미만이 됩니다.</details></li>
+<li><b>[사실]</b> Google Local에서 LambdaRank의 BERTScore-F1과, 논문에 보고된 G-Refer 8B·XRec 수치는?
+<details><summary>정답 보기</summary>LambdaRank 0.5003(약 0.500), G-Refer 8B 0.4592, XRec 0.4311. 각각 +0.041, +0.069 차이입니다. 단, 기준선 수치는 3,000쌍 기준의 논문 보고값이고 LambdaRank는 2,958쌍 기준이라는 점이 명시되어 있습니다.</details></li>
+<li><b>[사실]</b> MovieLens-1M에서 후보 수 K가 Google Local보다 적은 이유는?
+<details><summary>정답 보기</summary>MovieLens에는 리뷰가 없어서 리뷰가 필요한 스타일 C(2-shot 이웃), D(리뷰 CoT), E(적대적 다듬기)를 빼서 K=18이 되었습니다(Google Local은 K=40).</details></li>
+<li><b>[원리]</b> 저자들이 PPO가 이 문제에서 불리하다고 보는 "구조적" 이유를 설명하세요.
+<details><summary>정답 보기</summary>모든 후보에 BERTScore-F1 라벨이 있는데도, PPO는 롤아웃마다 행동 하나를 샘플링해 그 보상만 그래디언트에 반영합니다. 나머지 K−1개(Google Local에서는 39개)의 라벨은 데이터에는 있지만 학습에는 쓰이지 않습니다. 반면 LambdaRank는 그룹 내 모든 쌍의 순서를 학습 신호로 씁니다.</details></li>
+<li><b>[원리]</b> GRPO의 이점 식에서 \(\mu_a, \sigma_a\)는 무엇으로 계산되며, 이것이 PPO 대비 어떤 이득을 주나요? 절제 실험은 무엇을 확인했나요?
+<details><summary>정답 보기</summary>같은 질의 그룹의 K개 후보 전체 보상으로 계산합니다. 하나만 샘플링해도 기준선이 모든 라벨을 반영하므로 신호가 조금 빽빽해집니다. 가치망을 유지한 채 이점만 z-점수로 바꿔도 같은 +0.01 F1 상승이 나와, 이득이 가치망 제거가 아니라 그룹 정규화에서 온다는 것을 확인했습니다.</details></li>
+<li><b>[원리]</b> 증류 A단계 학생에 GRPO 미세조정(B단계)을 더하면 왜 성능이 떨어졌나요?
+<details><summary>정답 보기</summary>학생이 이미 교사의 argmax 근처로 수렴한 상태에서 엔트로피 보너스가 정책을 다시 탐색 쪽으로 밀어내 선택이 흐려졌기 때문입니다(0.4817 → 0.4767). 엔트로피 항을 빼면 하락의 약 절반이 회복됐습니다. RL 미세조정은 출발점이 최적에서 멀 때만 의미가 있다는 교훈입니다.</details></li>
+<li><b>[해석]</b> Google Local 표에서 F1이 높은 방법일수록 USR이 낮아지는 경향(PPO 0.976 → LambdaRank 0.808)은 무엇을 시사하나요?
+<details><summary>정답 보기</summary>선택기가 참조 문장과 표면적으로 잘 맞는 후보를 날카롭게 고를수록, 비슷한 스타일·표현의 문장을 반복해 고르게 되어 출력 다양성이 줄어듭니다. BERTScore만 최적화하면 템플릿화 위험이 있고, 그래서 USR이 높은 KG 가족이나 생성기 업그레이드가 다른 목표에서는 의미가 있습니다.</details></li>
+<li><b>[해석]</b> Haiku 4.5로 생성기를 바꿨을 때 F1이 떨어졌는데도 저자들이 "선택기와 생성기를 독립적으로 평가할 수 있다"고 결론 내리는 근거는?
+<details><summary>정답 보기</summary>모든 방법의 F1이 비슷한 폭(0.001~0.006)으로 움직였을 뿐 선택기 간 순위는 그대로였기 때문입니다. 즉 선택기 설계 결정은 풀이 바뀌어도 유지되지만, 절대 F1 값은 생성기에 의존합니다.</details></li>
+<li><b>[비판]</b> 이 논문의 "BERTScore-F1 0.500으로 SOTA 초과"라는 주장을 실무에 그대로 받아들이기 어려운 이유를 두 가지 이상 드세요.
+<details><summary>정답 보기</summary>예: ① 참조 설명 자체가 LLM이 만든 문장이라, 높은 F1은 "LLM 참조 문장 흉내"일 수 있고 사용자 신뢰·클릭과의 관계는 검증되지 않았습니다(생성기 업그레이드가 F1을 낮춘 것도 이 때문). ② 기준선 수치는 다른 평가 집합·라이브러리 버전에서 나온 논문 보고값입니다. ③ MovieLens는 300쌍의 LLM 참조로 독립 벤치마크가 아닙니다. ④ 온라인 A/B와 실 트래픽 지연 측정이 없습니다. ⑤ 후보 풀 밖의 더 좋은 설명은 원천적으로 고를 수 없습니다.</details></li>
+<li><b>[적용]</b> 여러분 팀이 "추천 썸네일·카피 후보 중 하나 고르기"를 RL로 풀려 한다고 합시다. 이 논문의 교훈을 어떻게 적용하겠습니까?
+<details><summary>정답 보기</summary>먼저 보상이 후보별로 오프라인 계산 가능한지 확인합니다. 가능하다면(예: 과거 로그로 후보별 CTR 라벨, 혹은 자동 지표) LambdaRank 같은 LTR을 첫 기준선으로 돌리고, 여러 시드로 분산을 확인합니다. 실제 서비스처럼 고른 후보의 반응만 관측되는 부분 피드백이라면 이야기가 달라지므로, 이때는 off-policy 보정(IPS 등)이나 탐색이 있는 밴딧이 필요합니다. 또 F1 같은 대리 지표를 직접 RL 보상으로 쓰면 보상 해킹("user enjoys" 반복)이 일어날 수 있으니, 고정 후보에서 고르는 구조나 다양성 지표(USR 등) 모니터링을 함께 둡니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#65</b> From Exploitation to Balance: Efficient Retargeting Recommendation via DPO-Guided Slot Allocation — 추천 할당 문제에 DPO를 적용한 사례. 이 논문의 DPO 밴딧 변형과 비교해 보기 좋습니다. (<a href="065-retargetrec-dpo-slot-allocation.html">페이지</a>)</li>
+<li><b>#59</b> Multi-Preview Recommendation via Reinforcement Learning — 여러 미리보기 후보 중 무엇을 보여 줄지를 RL로 푼 사례. "후보 중 하나 고르기"를 RL로 정식화했을 때의 장단점을 이 논문의 교훈과 대조해 볼 수 있습니다. (<a href="059-multi-preview-rl.html">페이지</a>)</li>
+<li><b>#46</b> Generalized Position-Based Model: Rethinking Position Weights in Ranking Off-Policy Evaluation — 부분 피드백 환경에서 랭킹 정책을 오프라인 평가하는 방법. 이 논문처럼 "모든 후보에 라벨이 있는" 경우가 아닐 때 필요한 도구입니다. (<a href="046-generalized-position-based-model.html">페이지</a>)</li>
+<li><b>#57</b> Nonlinear Bandits Exploration for Recommendations — 보상을 하나씩만 관측하는 진짜 밴딧 환경에서의 탐색. 원스텝 밴딧이 dense-label 문제로 바뀌는 조건을 생각해 보게 합니다. (<a href="057-nonlinear-bandits-exploration.html">페이지</a>)</li>
+<li><b>#340</b> EX3: Explainable Attribute-aware Item-set Recommendations — 같은 Amazon의 설명 가능한 추천 연구(아직 미발행).</li>
+</ul>
+
+</main>
+</body>
+</html>
