@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Towards Reliable Social A/B Testing: Spillover-Contained Clustering with Robust Post-Experiment Analysis</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-10</span></div>
+<h1>Towards Reliable Social A/B Testing: Spillover-Contained Clustering with Robust Post-Experiment Analysis</h1>
+<p class="meta">Xu Min, Zhaoxu Yang, Kaixuan Tan, Juan Yan, Xunbin Xiong, Zihao Zhu, Kaiyu Zhu, Fenglin Cui, Yang Yang, Sihua Yang, Jianhui Bu (Kuaishou) · RecSys 2026 Industry 트랙</p>
+<div class="chips"><span>2026</span><span>Kuaishou</span><span>Industry</span><span>A/B 테스트</span><span>네트워크 간섭</span><span>클러스터 무작위화</span><span>Louvain</span><span>CUPED/CUPAC</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831886">10.1145/3773078.3831886</a> · arXiv: <a href="https://arxiv.org/abs/2602.08569v1">2602.08569v1</a> · PDF: <a href="https://arxiv.org/pdf/2602.08569v1">arXiv PDF</a> · 코드: <a href="https://github.com/minxueric/spillover-contained-clustering">GitHub(시뮬레이션)</a> · 수상: 없음 · 읽기 약 12분</p>
+
+<h2>3분 요약</h2>
+<p><b>핵심 주장.</b> 공유·메시지처럼 사람 사이를 오가는 기능을 실험할 때는, 사용자 단위로 나눈 A/B가 효과를 크게 <i>과소평가</i>합니다. 실험 목적에 맞춘 그래프 클러스터링으로 사용자를 묶어 배정하고, 그때 생기는 분산 증가는 CUPAC으로 되찾으면 정확도와 검정력을 함께 얻을 수 있습니다.</p>
+<p><b>문제.</b> 실험군 사용자가 대조군 친구에게 영상을 공유하면 대조군도 처치의 영향을 받습니다(SUTVA 위반). 그러면 두 그룹의 차이가 줄어 효과가 작게 측정됩니다. 클러스터 단위 배정이 정석 해법이지만, 범용 커뮤니티 탐지(Louvain 등)는 수십만 명짜리 거대 클러스터를 만들어 트래픽 분할을 불안정하게 하고, 실험 단위 수가 줄어 분산이 커집니다.</p>
+<p><b>방법의 핵심.</b> 두 단계입니다. ① 설계 단계: 팔로우·댓글·좋아요·공유·메시지를 가중합한 그래프에서 <b>Balanced Louvain</b>을 돌립니다. 모듈러리티 이득에서 "너무 큰 클러스터에 들어가는 이동"을 깎는 소프트 패널티와, 끝난 뒤 상한을 넘는 클러스터를 연결이 약한 주변부부터 떼어 내는 하드 분할을 결합합니다. ② 분석 단계: 클러스터를 버킷으로 해싱해 버킷을 분석 단위로 삼고, 델타 방법으로 비율 지표를 버킷별 의사 결과로 선형화한 뒤, 교차적합(cross-fitting) 예측을 쓴 CUPAC으로 분산을 줄입니다.</p>
+<p><b>결과.</b> 시뮬레이션에서 클러스터 배정은 사용자 단위 대비 편향을 87~89% 줄였습니다. 콰이쇼우 실서비스 공유 전략 실험(전체 사용자의 2% 샘플)에서 같은 처치를 두 방식으로 동시에 돌렸더니, 그룹 내 공유 비율(WGSR)이 49.68%→90.39%로 올라갔고 측정된 공유 수 상승은 +7.758%→+26.612%로 3배 이상 커졌습니다. CUPAC은 DIM 대비 분산을 93.80% 줄여 28일차에 LT-7 리텐션 효과를 유의하게 잡았습니다(DIM p=0.484, CUPED p=0.121, CUPAC p=0.048).</p>
+<p><b>한계와 질문.</b> "클러스터 결과가 더 크니 더 정확하다"는 해석은 실측 정답이 없는 상태에서 나온 것이라 시뮬레이션 근거에 기대고 있습니다. 클러스터 비교는 단일 도시 서브그래프 하나이고, 종합 점수의 가중치는 임의적입니다. 동적 그래프에서 클러스터를 언제 다시 만들지, 그리고 본문 표와 서술 사이 일부 불일치(아래 해설 참조)도 남은 질문입니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론 — 소셜 기능 실험이 왜 틀리는가</h3>
+<p>A/B 테스트의 기본 전제는 SUTVA입니다. "내 결과는 나에게 배정된 처치에만 달려 있다"는 가정이죠. 추천 랭킹 실험이라면 대체로 성립하지만, 콰이쇼우·틱톡·페이스북처럼 공유·메시지·팔로우로 촘촘히 연결된 서비스에서는 깨집니다. 실험군의 공유 증가가 대조군 수신자의 소비와 답장 공유까지 끌어올리면, 대조군이 오염되어 추정 효과가 줄어듭니다. 저자들은 여기에 두 번째 위험도 덧붙입니다. 친구끼리 서로 다른 UI를 보는 "불일치 노출"이 사용자 경험을 해칠 수 있다는 점입니다.</p>
+<p>기존 대응은 크게 둘입니다. 배정 방식을 바꾸는 <b>설계 기반</b>(스위치백, 지역 분할, 클러스터 무작위화, 양면 실험)과, 데이터를 모은 뒤 간섭을 모델링해 보정하는 <b>사후 분석 기반</b>입니다. 전자는 표본 효율이 떨어지고 안정적·균형 잡힌 클러스터가 필요하며, 후자는 모델 가정에 민감해 비즈니스 의사결정용으로는 해석·견고성이 부족하다는 것이 저자들의 평가입니다. 콰이쇼우는 신뢰성을 우선해 설계 기반을 택하되, 그 약점(분산)을 분석 단계에서 메우는 조합을 제안합니다.</p>
+
+<h3>2. 관련 연구</h3>
+<p><b>네트워크 실험 설계.</b> 스위치백은 시간 축 간섭엔 좋지만 시간을 넘는 사용자 상호작용에는 약하고, 지역 분할은 간섭을 공간적으로 가두지만 단위가 커서 검정력을 잃습니다. 독립 집합(independent-set) 설계는 서로 연결되지 않은 사용자만 골라 편향은 없지만 많은 사용자를 버립니다. 클러스터 무작위화는 효과적이지만 기존 연구는 범용 커뮤니티 탐지를 그대로 써서 "교차 클러스터 엣지 최소화"라는 실험 목적을 직접 최적화하지 않는다고 지적합니다.</p>
+<p><b>사후 분석.</b> 노출 확률로 재가중하는 추정량(Aronow–Samii 계열), 네트워크 구조를 반영한 간섭 인지 추정량, 그래프 기반 보정 등이 있습니다. 검정력은 보존하지만 간섭 구조에 대한 강한 가정이 필요합니다. RecSys 2023의 Douyin 간섭 보정 연구(#39)도 이 범주에 인용됩니다.</p>
+<p><b>그래프 클러스터링.</b> K-means·DBSCAN은 벡터 공간 군집이라 맞지 않고, 연결 성분·LPA·Louvain·Leiden 같은 그래프 방법이 후보입니다. 하지만 모듈러리티 최적화는 (i) 교차 엣지 통제, (ii) 크기 균형, (iii) 시간 안정성을 직접 겨냥하지 않습니다.</p>
+<p><b>분산 감소.</b> CUPED는 실험 전 공변량 하나로 제어 변량을 만들고, CUPAC은 여러 공변량이나 ML 예측값을 쓰는 확장입니다. 대부분 사용자 단위 무작위화를 가정해 클러스터 실험의 분산 구조를 직접 다루지 않으므로, 설계와 분산 감소를 한 파이프라인으로 묶는 것이 이 논문의 위치입니다.</p>
+
+<h3>3.1 전체 프레임워크</h3>
+<p>Stage I(설계)에서는 다중 행동 그래프를 만들고 Balanced Louvain으로 "교차 엣지가 적고, 크기가 고르고, 시간에 따라 안정적인" 클러스터를 얻습니다. Stage II(분석)에서는 클러스터 단위 배정으로 줄어든 유효 표본을 CUPAC으로 보완합니다. 요컨대 "실험 전에 누수를 막고, 실험 후에 검정력을 되찾는다"는 구조입니다.</p>
+
+<h3>3.2 Balanced Louvain</h3>
+<p>가중 그래프 \(G=(V,E,W)\)를 \(k\)개의 서로소 클러스터로 나누는 것이 목표입니다. 출발점은 표준 모듈러리티입니다.</p>
+\[ Q = \frac{1}{2m}\sum_{i,j}\Big(w_{ij} - \gamma\frac{k_i k_j}{2m}\Big)\,\delta(c_i, c_j) \]
+<p>\(w_{ij}\)는 두 사용자 간 엣지 가중치, \(m\)은 전체 엣지 가중치 합, \(k_i\)는 노드 \(i\)의 가중 차수, \(\gamma\)는 해상도 파라미터, \(\delta(c_i,c_j)\)는 같은 클러스터면 1입니다. "실제 연결 – 무작위 그래프에서 기대되는 연결"을 클러스터 내부에서 합한 값이라, 클러스터 안쪽 연결이 기대보다 많을수록 커집니다. 노드 \(i\)를 클러스터 \(C\)로 옮길 때의 이득은</p>
+\[ \Delta Q_{iC} = k_{i,in}^{C} - \gamma\,\frac{k_i\cdot\Sigma_{tot}^{C}}{2m} \]
+<p>입니다. \(k_{i,in}^{C}\)는 \(i\)에서 \(C\) 내부로 가는 엣지 가중치 합, \(\Sigma_{tot}^{C}\)는 \(C\)에 속한 노드 차수의 합입니다.</p>
+<p><b>소프트 제약.</b> 모듈러리티는 본질적으로 큰 클러스터를 선호합니다. 그래서 이동 점수에 크기 패널티를 뺍니다.</p>
+\[ S_{iC} = \Delta Q_{iC} - \alpha\,P(|C|), \qquad P(|C|) = \begin{cases} 0 & |C|\le\tau \\ \bar{k}\,\dfrac{|C|-\tau}{\tau} & |C|>\tau \end{cases} \]
+<p>\(\alpha\ge 0\)은 균형 강도, \(\tau = N_{max}/2\)는 패널티가 켜지는 임계 크기, \(\bar{k}=2m/n\)은 평균 차수입니다. 포인트는 \(\bar{k}\)로 스케일을 맞춘 것입니다. 평균 노드의 모듈러리티 이득이 대략 \(\bar{k}\) 규모라서, \(\alpha\)를 "균형을 위해 포기할 모듈러리티 이득의 비율"로 해석할 수 있습니다. 예컨대 \(\alpha=0.3\)이면 크기가 \(N_{max}\)인 클러스터로의 이동에 전형적 이득의 30%만큼 벌점이 붙습니다. 해상도 \(\gamma\)를 올리면 모든 커뮤니티가 일괄적으로 잘게 쪼개지지만, 이 패널티는 임계 이하에선 0이라 작은 커뮤니티를 건드리지 않는 "국소적" 제약이라는 점이 차별점입니다.</p>
+<p><b>하드 제약.</b> 수렴 후에도 \(N_{max}\)를 넘는 클러스터가 있으면, 각 노드의 클러스터 내부 연결도 \(\mathrm{conn}_i=\sum_{j\in C, j\ne i} w_{ij}\)를 계산해 낮은 순으로 새 클러스터로 옮깁니다. 무작위 이분할 대신 주변부를 떼어 내므로 핵심 밀집부는 유지됩니다. 모든 클러스터가 상한 이하가 될 때까지 반복합니다.</p>
+<p><b>파라미터와 복잡도.</b> 권장값은 \(\alpha\in[0.2,0.5]\), \(N_{max}\)는 전체 인구의 0.1~1% 수준, \(\gamma=1\). 패널티는 이동 후보당 \(O(1)\), 분할은 과대 클러스터당 정렬 비용 \(O(|C|\log|C|)\)이라 전체적으로 Louvain의 점근 복잡도를 바꾸지 않는다고 부록 A에서 논증합니다.</p>
+<p><b>다중 행동 그래프.</b> 단일 관계는 기간마다 출렁이므로, 행동 유형 \(d\)별 상호작용 강도 \(s_{ij}^{(d)}\)를 중요도 \(\omega_d\)로 가중합해 \(W_{ij}=\sum_d \omega_d s_{ij}^{(d)}\)를 씁니다. 안정성을 높이는 장치이며, 구체적 \(\omega_d\) 값은 공개되지 않았습니다(논문 참조).</p>
+<p><b>엔지니어링(부록 C.1).</b> Spark GraphX 구현은 반복마다 셔플·전역 동기화 비용이 큽니다. 그래서 노드 라벨·엣지 가중치를 Redis 클러스터에 두고 워커가 끌어오는 구조, 수렴한 거대 커뮤니티를 얼려 불안정 노드만 갱신하는 증분 전파, T-Digest로 병합 임계를 추정하고 단일 중재자가 병합을 직렬 커밋하는 방식을 씁니다. 전체 클러스터링 시간이 72시간에서 6시간으로 줄었다고 보고합니다.</p>
+
+<h3>3.3 분석 단계 — 버킷 단위 추정과 CUPAC</h3>
+<p><b>버킷 단위 추정.</b> 클러스터 안 사용자들은 상관돼 있어, 사용자를 독립 표본처럼 다루면 분산을 과소추정해 거짓 유의가 늘어납니다. 그래서 클러스터를 버킷으로 해싱해 배정하고, 버킷을 분석 단위로 씁니다. 버킷 \(b\)의 분자 합을 \(Y_b\), 분모(사용자 수 등)를 \(N_b\)라 하면 그룹 비율은 \(\bar R = \sum Y_b / \sum N_b\), ATE는 \(\hat\tau_{agg}=\bar R_{treat}-\bar R_{ctrl}\)입니다.</p>
+<p><b>델타 방법 선형화.</b> 비율 지표의 분산을 바로 구하기 어려우므로 버킷별 의사 결과를 정의합니다.</p>
+\[ Z_b = \frac{\mu_Y}{\mu_N} + \frac{1}{\mu_N}Y_b - \frac{\mu_Y}{\mu_N^2}N_b \]
+<p>\(\mu_Y,\mu_N\)은 전체 버킷에 걸친 \(Y_b,N_b\)의 평균입니다. 비율 \(Y/N\)을 평균점 주변에서 1차 테일러 전개한 것으로, 그룹 내 \(Z_b\)의 단순 평균이 그룹 비율을 근사합니다. 덕분에 분산은 \(\mathrm{Var}(\bar R_{treat}) = \frac{1}{|\mathcal B_{treat}|^2}\sum \mathrm{Var}(Z_b)\)처럼 버킷 간 표본분산으로 직접 계산되고, 회귀 기반 보정도 \(Z_b\)에 바로 적용할 수 있습니다. 검정은 \(t=\hat\tau/\sqrt{\widehat{\mathrm{Var}}}\)에 Welch–Satterthwaite 자유도를 씁니다(버킷 수가 유한하므로 정규 근사 대신 t 분포).</p>
+<p><b>CUPED → CUPAC.</b> CUPED는 실험 전 공변량 \(X_b\)로</p>
+\[ Y_b^{CUPED} = Y_b - \theta\,(X_b - \mathbb{E}[X]), \qquad \theta = \frac{\mathrm{Cov}(Y,X)}{\mathrm{Var}(X)} \]
+<p>를 만들고, CUPAC은 \(X_b\) 자리에 여러 공변량으로 만든 예측값 \(\hat Y_b\)를 넣습니다. 공변량이 처치 이전 정보라 처치와 독립이므로 기댓값은 그대로이고, 예측력이 높을수록(상관이 클수록) 분산이 줄어듭니다.</p>
+<p><b>운영 파이프라인 5단계.</b> (1) \(Z_b\) 계산 → (2) 과거 실험에서 안정적이고 LASSO·피처 중요도로 예측력이 확인된 버킷 공변량 \(\mathbf X_b\)를 <i>사전에</i> 선정 → (3) <b>교차적합 예측</b>: 대조군 버킷만 \(K\)개 폴드로 나눠 각 폴드는 나머지로 학습한 모델로 예측하고, 실험군 버킷은 \(K\)개 모델 예측의 평균 \(\hat Z_b=\frac1K\sum_k f^{(k)}(\mathbf X_b)\)을 씀 → (4) \(Z_b^{CUPAC}=Z_b-\theta(\hat Z_b-\mathbb E[\hat Z])\) → (5) 그룹 평균 차로 \(\hat\tau_{CUPAC}\). 버킷 수가 적어 과적합 위험이 크기 때문에 (3)이 핵심입니다. 저자들은 결정트리 모델에서 교차적합을 쓰자 1종 오류가 8.54%에서 5.08%로, 명목 5%에 근접했다고 보고합니다. 대조군만으로 학습하는 이유는 처치 영향을 받은 데이터가 예측기에 섞이지 않게 하기 위함입니다.</p>
+
+<h3>4.1 시뮬레이션 — 누수를 막을수록 편향이 준다</h3>
+<p>실험 수준의 누수 지표로 <b>WGSR</b>(Within-Group Share Ratio)을 정의합니다. 그룹 \(g\)와 같은 크기의 상대 그룹 \(g'\)에 대해</p>
+\[ \mathrm{WGSR}_g = \frac{\#\{(u\to v)\in E^{share} : u\in g,\ v\in g\}}{\#\{(u\to v)\in E^{share} : u\in g,\ v\in g\cup g'\}} \]
+<p>즉 실험 그룹 사용자가 보낸 공유 중 같은 그룹 안으로 간 비율입니다. 사용자 단위 무작위화라면 받는 쪽이 반반이니 약 0.5, 누수를 완벽히 막으면 1에 가깝습니다. 그래프 수준 지표인 클러스터 내부 엣지 비율 \(\rho(\mathcal C)\)와 달리, 서로 다른 클러스터라도 같은 그룹에 배정되면 WGSR에는 포함되므로 클러스터 배정에서 WGSR ≥ \(\rho\)입니다.</p>
+<p>설정: 노드 1만 개 Watts–Strogatz 소세계 네트워크(평균 차수 4/10/20, 재연결 확률 0.1). Louvain 클러스터 ID 일부를 사용자 ID로 덮어써 WGSR을 0.50~0.95 사이로 조절합니다. 결과 모델은 \(Y_i=\tau\cdot 1[i\in T]+\delta\sum_{j\in N(i)}1[j\in T]S_j+\epsilon_i\)로, \(\tau=1.0\), 이웃 전파 \(\delta=0.2\), \(S_j\sim\)Bernoulli(0.3). 10개 WGSR 수준 × 30회 × 3개 네트워크 = 900회 실험입니다.</p>
+<p>결과: 관측 ATE가 WGSR에 대해 거의 완벽한 선형(\(R^2>0.999\))이고, WGSR≈0.95인 클러스터 배정은 WGSR≈0.50 대비 편향을 87~89% 줄였습니다. 밀도가 높을수록 누수가 커서, 사용자 단위 배정의 편향은 평균 차수 4에서 −0.240, 10에서 −0.600, 20에서 −1.199였습니다(클러스터 배정 시 각각 −0.025, −0.071, −0.156). WGSR=1로 외삽하면 진짜 ATE를 0.5% 이내로 복원한다고 합니다(본문 그림 설명은 0.1%로 적혀 있어 부록과 차이가 있습니다). 실무 권고로 실험 전 기대 WGSR을 계산하고, 누수가 클 때 0.85 이상을 목표로 하라고 제시합니다.</p>
+<div class="callout">여기서 "편향"은 이 시뮬레이션의 결과 모델이 정의하는 총효과(직접+이웃 전파)를 기준으로 한 값입니다. 사용자 단위 배정이 측정하는 것은 사실상 직접효과에 가깝고, 클러스터 배정은 "전원이 처치받았을 때의 효과"에 다가갑니다.</div>
+
+<h3>4.2 실서비스 실험 설정</h3>
+<p>처치는 공유 성향을 높이는 추천·UI 전략 묶음(공유 패널의 영상 랭킹 최적화, 사용자 아이콘 재정렬 등)입니다. 같은 처치를 사용자 ID 기반(UBR)과 클러스터 기반(CBR) 두 실험으로 <i>동시에</i> 돌렸습니다. 트래픽 일부를 먼저 클러스터 ID로 CBR 실험에 할당하고, 나머지를 사용자 ID로 UBR에 배정해 두 실험이 상호 배타적이게 했습니다. 같은 기간에 돌리므로 시간에 따른 효과 변동이 비교에서 상쇄됩니다.</p>
+<p>지표는 누수 지표 WGSR과 비즈니스 지표 4개입니다: 공유 수(SC), 1회 이상 공유한 사용자 비율(SP), 1회 이상 메시지한 사용자 비율(MP; 공유는 메시지의 일종), 7일 리텐션(LT-7).</p>
+
+<h3>4.3 실서비스 결과</h3>
+<p><b>클러스터링.</b> 월간 활성 사용자 그래프(공유와 상관이 높은 상위 5개 관계)에 \(\alpha=0.3\), \(N_{max}=250\text{K}\)로 적용해 약 3.7억 명을 73,340개 클러스터로 나눴습니다. 최대 클러스터 249,319명(상한 직하), 평균 5,045명, 모듈러리티 0.466, 전체 공유 이벤트의 44.7%가 클러스터 내부에서 발생했습니다.</p>
+<p><b>A/B 결과(실험군 대비 대조군 상대 차, 2% 샘플).</b></p>
+<table>
+<tr><th>방식</th><th>WGSR</th><th>SC</th><th>SP</th><th>MP</th><th>LT-7</th></tr>
+<tr><td>UBR</td><td>49.68%</td><td>+7.758%**</td><td>+4.968%**</td><td>+1.888%**</td><td>+0.049%*</td></tr>
+<tr><td>CBR(제안)</td><td>90.39%</td><td>+26.612%**</td><td>+14.774%**</td><td>+4.983%**</td><td>+0.133%**</td></tr>
+</table>
+<p>(* p&lt;0.05, ** p&lt;0.01) CBR에서 모든 지표의 효과가 훨씬 크게 측정됩니다. 저자들의 해석은 "공유를 받은 사용자가 더 소비하고 답례 공유를 하는 증폭 고리가, 누수가 차단된 CBR에서 실험군 안에 온전히 갇히기 때문"입니다. UBR에서는 그 증폭의 상당 부분이 대조군으로 흘러가 두 그룹 차이를 줄입니다.</p>
+<p>LT-7에 대해 본문은 "UBR에선 유의하지 않고 CBR에선 유의하며, CBR이 0.088pp 더 높다"고 서술합니다. 다만 표에는 UBR LT-7에 * 표시가 있고 두 값의 차도 0.084로 계산되어, 서술과 표가 정확히 일치하지는 않습니다. 부록 그림(일별 LT-7 상승)에서 UBR은 노이즈와 구분되지 않는다고 설명하는 것으로 보아, 일별 추이와 기간 집계 간 차이일 가능성이 있습니다(논문 참조).</p>
+
+<h3>4.4 Balanced Louvain 분석</h3>
+<p>중국 서북부 한 도시의 55만 명 서브그래프에서 비교했습니다. 종합 점수는 \(0.2Q+0.3\rho+0.3\cdot\mathrm{Bal}+0.2\cdot\mathrm{Ctrl}\)로, Bal은 크기 표준편차 기반 균일도, Ctrl은 최대 클러스터가 상한 내로 보장되면 1입니다.</p>
+<table>
+<tr><th>방법</th><th>Q</th><th>내부엣지</th><th>크기분산</th><th>최대</th><th>점수</th></tr>
+<tr><td>LPA(제약)</td><td>0.516</td><td>0.496</td><td>742,833</td><td>44,485</td><td>0.631</td></tr>
+<tr><td>Louvain γ=1</td><td>0.648</td><td>0.548</td><td>1,839,930</td><td>109,296</td><td>0.294</td></tr>
+<tr><td>Louvain γ=2</td><td>0.646</td><td>0.500</td><td>387,911</td><td>50,202</td><td>0.516</td></tr>
+<tr><td>Hard only</td><td>0.613</td><td>0.496</td><td>399,240</td><td>40,000</td><td>0.707</td></tr>
+<tr><td>Soft only</td><td>0.623</td><td>0.511</td><td>360,540</td><td>45,722</td><td>0.519</td></tr>
+<tr><td>Soft+Hard</td><td>0.622</td><td>0.511</td><td>373,842</td><td>36,877</td><td>0.716</td></tr>
+</table>
+<p>표준 Louvain은 모듈러리티·내부 엣지 비율은 최고지만 크기 분산이 184만에 최대 클러스터가 10.9만으로 통제 불능이라 점수가 가장 낮습니다. Soft+Hard가 최고 점수이며 LPA보다 13% 높습니다. Soft only는 분산이 가장 낮지만 상한을 14% 넘고, Hard only는 상한은 지키지만 후처리 분할이 거칠어 분산이 큽니다. 두 제약이 서로를 보완한다는 결론입니다. 해상도만 올린 Louvain(γ=2)과 비교해도 분산이 비슷하면서 크기 상한과 더 높은 내부 엣지 비율(0.511 vs 0.500)을 확보합니다.</p>
+<p>민감도 분석(부록 D): 소프트 제약만 쓸 때 \(\alpha\)를 0→0.5로 키우면 최대 클러스터가 109K→38K, 분산이 184만→36만으로 줄지만 모듈러리티는 0.648→0.607로 떨어집니다. 권장 범위는 \(\alpha\in[0.2,0.3]\). \(\alpha=0.5\)에서 \(N_{max}\)를 30K/40K/50K로 바꿔도 최대 클러스터가 항상 상한 이하로 유지됩니다.</p>
+
+<h3>4.5 CUPAC 분석</h3>
+<p>버킷 공변량으로 사용자 단위 소셜 지표의 집계(예: 공유 수)와 클러스터 특성(예: 버킷 내 클러스터 수)을 쓰고, 다변량 선형회귀로 예측을 만든 뒤 CUPAC으로 보정했습니다. 분산 감소율은 \(\mathrm{VarRed}=1-\mathrm{Var}(\hat\tau_{method})/\mathrm{Var}(\hat\tau_{DIM})\)입니다.</p>
+<table>
+<tr><th>28일차 Kuaishou LT-7</th><th>DIM</th><th>CUPED</th><th>CUPAC</th></tr>
+<tr><td>상대 차</td><td>0.169%</td><td>0.130%</td><td>0.122%</td></tr>
+<tr><td>p-value</td><td>0.484</td><td>0.121</td><td>0.048</td></tr>
+<tr><td>95% CI</td><td>(−0.317, 0.655)</td><td>(−0.036, 0.295)</td><td>(0.001, 0.244)</td></tr>
+<tr><td>VarRed</td><td>–</td><td>88.45%</td><td>93.80%</td></tr>
+</table>
+<p>점추정은 비슷한데 신뢰구간이 크게 좁아져 CUPAC만 0을 배제합니다. 45일 전체 평균으로는 CUPED 대비 추가 분산 감소가 Kuaishou LT-7에서 +6.50pp(85.95%→92.45%), 메인+Lite 합산 LT-7에서 +4.66pp(89.11%→93.77%)였습니다. 분산 감소율이 90% 안팎으로 매우 높은 것은 리텐션 같은 지표가 실험 전 값과 강하게 상관되어 있기 때문입니다.</p>
+
+<h3>5. 결론</h3>
+<p>Balanced Louvain으로 누수를 설계 단계에서 차단하고, 버킷 기반 CUPAC으로 분석 단계에서 검정력을 회복하는 실전형 워크플로를 제안했습니다. 향후 과제는 변하는 상호작용 그래프에 적응하는 동적 네트워크 인지 무작위화, 그리고 여러 소셜 기능에 대응하는 계층적 클러스터링입니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>SUTVA</b> — 한 단위의 결과가 자기 처치에만 의존하고 다른 단위의 처치에 영향받지 않는다는 가정. 소셜 기능에서는 공유·메시지 경로로 깨집니다.</li>
+<li><b>네트워크 간섭 / 스필오버</b> — 처치 효과가 연결된 사용자에게 번지는 현상. 대조군이 부분적으로 처치를 "받게" 되어 보통 효과가 과소추정됩니다.</li>
+<li><b>클러스터 무작위화</b> — 개인이 아니라 사용자 묶음을 배정 단위로 쓰는 설계. 누수는 줄지만 독립 단위 수가 줄어 분산이 커집니다.</li>
+<li><b>모듈러리티와 Louvain</b> — 모듈러리티는 클러스터 내부 연결이 무작위 기대보다 얼마나 많은지를 재는 지표. Louvain은 노드 이동→그래프 축약을 반복해 이를 탐욕적으로 최대화하는 빠른 알고리즘입니다.</li>
+<li><b>해상도 파라미터 γ</b> — 모듈러리티의 기대 연결 항 가중치. 키우면 전반적으로 더 작은 커뮤니티가 나오지만 특정 크기 상한을 보장하진 않습니다.</li>
+<li><b>클러스터 내 상관(ICC)과 분석 단위</b> — 같은 클러스터 사용자들은 비슷하게 반응하므로 사용자 단위로 분산을 계산하면 과소추정됩니다. 배정 단위(또는 그 상위 버킷)로 분석해야 합니다.</li>
+<li><b>델타 방법</b> — 비율처럼 비선형 함수의 분산을 1차 테일러 전개로 근사하는 방법. 클릭률·인당 지표 같은 비율 지표 분석의 표준 도구입니다.</li>
+<li><b>CUPED / CUPAC</b> — 실험 전 데이터와 상관된 부분을 빼서 분산을 줄이는 제어 변량 기법. CUPAC은 공변량 대신 ML 예측값을 써서 더 많은 분산을 설명합니다.</li>
+<li><b>교차적합(cross-fitting)</b> — 예측 모델을 학습에 쓰지 않은 폴드에만 적용해 과적합 편향을 막는 방법. 표본(버킷)이 적을 때 1종 오류 팽창을 억제합니다.</li>
+<li><b>Welch–Satterthwaite 자유도</b> — 두 그룹의 분산이 다를 때 t 검정의 유효 자유도를 근사하는 공식. 버킷 수가 수백 단위일 때 정규 근사보다 보수적입니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실·객관식) 콰이쇼우 실서비스 클러스터링 결과로 옳은 것은? (a) 약 3.7억 명을 7,334개 클러스터로 (b) 최대 클러스터 249,319명, 평균 5,045명 (c) 모듈러리티 0.622 (d) 공유의 90.39%가 클러스터 내부
+<details><summary>정답 보기</summary>(b). 클러스터 수는 73,340개, 실서비스 모듈러리티는 0.466(0.622는 도시 서브그래프 실험값), 클러스터 내부 공유 비율은 44.7%입니다. 90.39%는 CBR 실험의 WGSR로, 다른 클러스터라도 같은 그룹이면 포함되므로 더 큽니다.</details></li>
+<li>(사실) UBR과 CBR에서 측정된 공유 수(SC) 상승폭은 각각 얼마였나요?
+<details><summary>정답 보기</summary>UBR +7.758%, CBR +26.612%(둘 다 p&lt;0.01). 같은 처치인데 누수를 막자 3배 이상 큰 효과가 측정됐습니다.</details></li>
+<li>(사실) 교차적합을 쓰기 전후 결정트리 기반 CUPAC의 1종 오류율은?
+<details><summary>정답 보기</summary>8.54% → 5.08%. 명목 유의수준 5%에 근접하게 회복됐습니다.</details></li>
+<li>(원리·서술) 크기 패널티를 평균 차수 \(\bar k\)로 정규화한 이유는 무엇인가요?
+<details><summary>정답 보기</summary>평균 노드의 모듈러리티 이득 \(\Delta Q_{iC}\)가 대략 \(\bar k\) 규모이므로, 패널티를 같은 스케일로 맞춰야 그래프 크기·밀도와 무관하게 \(\alpha\)를 "균형을 위해 포기할 이득의 비율"로 해석할 수 있습니다. 정규화가 없으면 그래프마다 \(\alpha\)를 새로 튜닝해야 합니다.</details></li>
+<li>(원리·객관식) 해상도 γ를 올리는 것과 비교한 소프트 패널티의 장점은? (a) 모듈러리티를 항상 높인다 (b) 임계 이하의 작은 커뮤니티는 건드리지 않고 큰 클러스터의 성장만 억제한다 (c) 최대 크기를 수학적으로 보장한다 (d) 계산량을 줄인다
+<details><summary>정답 보기</summary>(b). γ는 전역적으로 모든 커뮤니티를 쪼개지만, 패널티는 \(|C|\le\tau\)에서 0인 국소적 제약입니다. 최대 크기 보장(c)은 소프트만으론 안 되고(Soft only가 상한을 14% 초과) 하드 분할이 담당합니다.</details></li>
+<li>(원리·서술) 왜 사용자가 아니라 버킷을 분석 단위로 쓰고, 왜 델타 방법으로 \(Z_b\)를 만드나요?
+<details><summary>정답 보기</summary>같은 클러스터 사용자들의 결과가 상관되어 있어 사용자 단위 분산 계산은 과소추정→거짓 유의를 낳습니다. 클러스터를 해싱한 버킷은 서로 거의 독립이라 올바른 분산을 줍니다. 비율 지표는 분자·분모가 모두 확률변수라 분산이 복잡한데, 델타 방법으로 선형화한 \(Z_b\)는 평균이 그룹 비율을 근사하고 버킷 간 표본분산으로 바로 분산을 구할 수 있으며, CUPAC 회귀도 \(Z_b\)에 직접 적용할 수 있습니다.</details></li>
+<li>(해석·서술) CBR의 효과가 UBR보다 훨씬 크게 나왔습니다. 이것이 "CBR이 더 정확하다"는 증거가 되려면 어떤 추가 논리가 필요하며, 논문은 무엇으로 이를 뒷받침하나요?
+<details><summary>정답 보기</summary>실서비스에는 진짜 효과가 없으므로 "크다=정확하다"는 직접 증명되지 않습니다. 필요한 논리는 (1) UBR에선 누수가 대조군을 끌어올려 효과를 줄이는 방향으로 편향된다는 것, (2) CBR이 실제로 누수를 막았다는 것입니다. 논문은 (1)을 진짜 ATE를 아는 시뮬레이션(편향 87~89% 감소, WGSR–ATE 선형 관계)으로, (2)를 WGSR 49.68%→90.39%로 뒷받침합니다. 다만 CBR에 다른 편향(클러스터 간 이질성 등)이 없다는 점은 별도로 검증되지 않았습니다.</details></li>
+<li>(해석·서술) 28일차 LT-7에서 DIM·CUPED·CUPAC의 점추정은 0.169/0.130/0.122%로 비슷한데 p값은 0.484/0.121/0.048로 크게 다릅니다. 무엇을 의미하나요?
+<details><summary>정답 보기</summary>보정 기법은 효과의 크기보다 추정의 정밀도(분산)를 바꿉니다. 분산이 DIM 대비 88~94% 줄어 신뢰구간이 좁아졌고, CUPAC에서만 0을 배제했습니다. 동시에 CUPAC의 p=0.048은 경계값이므로, 사전에 정한 분석 계획(공변량·시점 고정) 없이 여러 기법·날짜 중 유의한 것을 고르면 다중 비교 문제가 생긴다는 점도 함께 봐야 합니다.</details></li>
+<li>(비판·서술) 이 논문의 실험·보고에서 의문이 드는 점 두 가지를 들어 보세요.
+<details><summary>정답 보기</summary>예: (1) 클러스터링 비교가 55만 명 도시 서브그래프 1개뿐이고, 종합 점수 가중치(0.2/0.3/0.3/0.2)가 임의적이라 순위가 가중치에 좌우될 수 있습니다. (2) LT-7에 대해 본문(UBR 비유의, 차이 0.088pp)과 표(UBR +0.049%*, 차이 0.084)가 어긋납니다. (3) 시뮬레이션은 선형 전파 모델·Watts–Strogatz 그래프라 실제 공유 네트워크의 heavy-tail 차수나 비선형 전염을 반영하지 않습니다. (4) 클러스터를 얼마나 자주 재생성하는지, 그래프 변화가 실험 도중 WGSR을 얼마나 떨어뜨리는지 정량화가 없습니다.</details></li>
+<li>(적용·서술) 여러분 서비스에서 "친구 초대 보상" 기능을 실험한다면 이 프레임워크를 어떻게 적용하고, 무엇을 먼저 확인하겠습니까?
+<details><summary>정답 보기</summary>초대·메시지·팔로우 등 초대 경로와 관련된 관계로 가중 그래프를 만들고, 전체의 0.1~1% 수준 \(N_{max}\)와 \(\alpha\approx0.2\sim0.3\)으로 Balanced Louvain을 돌립니다. 실험 전에 이전 기간 로그로 기대 WGSR을 계산해 0.85 이상인지 확인하고, 버킷 수가 충분해 검정력이 나오는지 A/A 테스트로 1종 오류와 분산을 점검합니다. 실험 전 초대 수·활동성 같은 공변량을 사전 등록해 교차적합 CUPAC을 쓰고, 가능하면 소규모 UBR을 병행해 누수 크기를 직접 비교합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#39</b> Correcting for Interference in Experiments: A Case Study at Douyin — 같은 숏폼 플랫폼의 간섭 문제를 <i>사후 추정량</i>으로 푸는 접근. 이 논문의 설계 기반 접근과 정반대 축이라 비교하기 좋습니다. (<a href="039-douyin-interference-dq.html">페이지</a>)</li>
+<li><b>#406</b> Country-diverted experiments for mitigation of network effects — 국가 단위로 배정해 네트워크 효과를 가두는 Google의 설계 기반 접근(아직 미발행).</li>
+<li><b>#63</b> A Framework for Value-Aligned Modeling and Robust Experimentation — 산업 실험의 신뢰성·지표 설계를 다룬 Google 사례. (<a href="063-value-aligned-modeling-experimentation.html">페이지</a>)</li>
+<li><b>#392</b> Estimating Long-term Effects from Experimental Data — LT-7 같은 장기 효과를 짧은 실험으로 추정하는 문제와 연결됩니다(아직 미발행).</li>
+<li><b>#50</b> TSMOO: Solving Multi-Objective Experimentation with Constrained Thompson Sampling — 같은 평가·실험 토픽의 다목적 실험 설계. (<a href="050-tsmoo-constrained-thompson-sampling.html">페이지</a>)</li>
+</ul>
+</main>
+</body>
+</html>
