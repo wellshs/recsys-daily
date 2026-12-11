@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformers4Rec: Bridging the Gap between NLP and Sequential / Session-Based Recommendation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-12</span></div>
+<h1>Transformers4Rec: Bridging the Gap between NLP and Sequential / Session-Based Recommendation</h1>
+<p class="meta">Gabriel de Souza Pereira Moreira, Sara Rabhi, Jeong Min Lee, Ronay Ak, Even Oldridge (NVIDIA / Facebook AI) · RecSys 2021 Papers 트랙</p>
+<div class="chips"><span>2021</span><span>NVIDIA</span><span>Meta</span><span>세션 기반 추천</span><span>Transformer</span><span>XLNet</span><span>MLM/RTD</span><span>오픈소스 라이브러리</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3460231.3474255">10.1145/3460231.3474255</a> · arXiv: 없음 · PDF: <a href="https://research.facebook.com/file/1068762590546101/Transformers4Rec-Bridging-the-Gap-between-NLP-and-Sequential-Session-Based-Recommendation-1.pdf">Meta Research 공개본</a> · 코드: <a href="https://github.com/NVIDIA-Merlin/Transformers4Rec/">NVIDIA-Merlin/Transformers4Rec</a> · 수상: 없음 · 읽기 약 14분</p>
+
+<h2>3분 요약</h2>
+<p><b>핵심 주장.</b> NLP에서 나온 최신 Transformer 구조와 학습 방식(CLM·MLM·PLM·RTD)을 HuggingFace Transformers 위에 얹어 추천에 바로 쓸 수 있게 한 라이브러리를 공개합니다. 이 라이브러리로 실험해 보니, 세션처럼 짧은 시퀀스에서도 Transformer가 강한 베이스라인을 이길 수 있었다고 주장합니다.</p>
+<p><b>풀려는 문제.</b> 시퀀스·세션 추천은 GRU4Rec, SASRec, BERT4Rec처럼 NLP 모델을 빌려 와 발전해 왔습니다. 하지만 NLP 연구가 훨씬 빨리 나오다 보니 추천 쪽은 늘 한발 늦습니다. 게다가 "평균 길이 3~5개짜리 세션에도 Transformer가 효과가 있는가"는 체계적으로 검증된 적이 없었고, 그사이 세션 kNN 같은 단순한 방법이 신경망보다 낫다는 보고가 이어졌습니다.</p>
+<p><b>핵심 아이디어.</b> 모델을 입력 특성 처리 → 시퀀스 마스킹 → Transformer 블록 → 예측 헤드로 나눈 "메타 아키텍처"를 만들었습니다. 각 단계를 설정만 바꿔 갈아 끼울 수 있게 해서, 아키텍처 효과와 학습 방식 효과를 따로 떼어 비교합니다. 입력·출력 임베딩 가중치 공유(tying), 라벨 스무딩, 부가 특성 병합 같은 실무 기법도 함께 넣었습니다.</p>
+<p><b>주요 결과.</b> 데이터셋 4개(이커머스 2, 뉴스 2)에서 시간 순서대로 재학습하는 프로토콜로 평가했습니다. XLNet을 RTD로 학습하면 NDCG@20이 가장 강한 베이스라인보다 REES46에서 +14.15%, YOOCHOOSE에서 +9.75% 높았습니다. 뉴스 데이터에서는 베이스라인과 비슷한 수준이었습니다. 부가 특성을 넣으면 item id만 쓸 때보다 NDCG@20이 REES46에서 +4.72%, 뉴스 평균으로 +2.13% 올랐습니다.</p>
+<p><b>한계와 남는 질문.</b> 모든 데이터셋에서 1등인 단일 구조는 없었습니다. 뉴스처럼 세션이 극히 짧고 콜드스타트가 심한 도메인에서는 이점이 거의 사라졌습니다. 손실 함수는 cross-entropy 하나로 고정했고, 부가 특성 실험(RQ3)은 RTD가 아니라 MLM으로만 했습니다. 학습 비용이나 지연시간 같은 서빙 관점 비교도 없습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론: NLP와 RecSys 사이의 시차</h3>
+<p>시퀀스 추천은 사용자 행동 순서를 직접 모델링해 관심사 변화를 따라갑니다. 그중 <b>세션 기반 추천</b>은 익명 사용자나 신규 사용자처럼 "지금 이 세션"의 짧은 클릭열만 보고 다음 클릭을 맞혀야 하는 하위 문제입니다.</p>
+<p>저자들은 추천 연구가 Word2Vec → GRU → Attention → Transformer로 NLP의 발자취를 몇 년 늦게 따라왔다고 정리합니다. 다음 아이템 예측이 다음 단어 예측과 구조가 같기 때문입니다. HuggingFace Transformers가 NLP에서 그랬듯이, 최신 구조를 표준 구현으로 바로 쓰게 해 주면 이 시차를 줄일 수 있다는 것이 출발점입니다. 실제로 저자들은 이 라이브러리를 발전시켜 2021년 Booking.com(WSDM WebTour) 챌린지와 Coveo(SIGIR eCom) 챌린지에서 우승했다고 밝힙니다.</p>
+<p>연구 질문은 세 가지입니다. <b>RQ1</b> 짧은 세션에서도 Transformer가 정확한가? <b>RQ2</b> CLM·MLM·PLM·RTD 중 어떤 학습 방식이 나은가? <b>RQ3</b> 부가 특성(side information)은 어떻게 넣어야 하는가?</p>
+
+<h3>2. NLP와 추천 연구의 관계</h3>
+<p>이 절은 NLP 기법이 추천으로 넘어온 계보를 정리합니다. Word2Vec의 skip-gram을 상품에 적용한 Prod2Vec, 메타데이터를 섞은 Meta-Prod2Vec, GRU를 세션에 쓴 GRU4Rec, RNN에 attention을 붙인 NARM이 대표적입니다. GRU4Rec은 아이템 수가 단어 사전보다 훨씬 커서 pairwise 랭킹 손실로 학습 효율을 높였는데, 이것도 라이브러리에서 지원합니다.</p>
+<p><b>NLP 쪽 Transformer 계보.</b> 저자들이 실험에 쓴 모델과 학습법을 요약하면 다음과 같습니다.</p>
+<ul>
+<li><b>GPT-2 (CLM)</b>: 디코더 스택, 앞쪽 토큰만 보고 다음 토큰을 예측. 미래를 가리는 causal mask를 씁니다.</li>
+<li><b>BERT (MLM)</b>: 인코더 스택, 양방향 문맥. 입력의 15%를 가리고 원래 토큰을 복원합니다.</li>
+<li><b>Transformer-XL</b>: 이전 세그먼트의 은닉 상태를 캐시해 긴 문맥을 잇고, 절대 위치 대신 상대 위치 인코딩을 attention 안에 넣습니다.</li>
+<li><b>XLNet (PLM)</b>: 입력은 그대로 두고 분해 순서를 순열로 바꿔 양방향 문맥을 얻습니다. 타깃을 가리지 않으므로 위치만 아는 query stream을 추가합니다.</li>
+<li><b>ELECTRA (RTD)</b>: 가린 자리를 생성기가 그럴듯한 가짜 토큰으로 채우고, 판별기가 <i>모든</i> 위치에 대해 진짜인지 가짜인지 맞힙니다. 일부 토큰이 아니라 전체 토큰에서 학습 신호를 얻습니다.</li>
+</ul>
+<p><b>시퀀스 추천 쪽.</b> SASRec은 GPT식 CLM, BERT4Rec은 MLM을 썼습니다. SSE-PT는 사용자 임베딩을 붙이고 과적합을 막으려 임베딩을 확률적으로 바꿔치는 SSE를 썼습니다. Alibaba의 BST·ATRank·SDM은 카테고리·브랜드 같은 부가 특성을 붙였습니다. 저자들은 이런 연구 대부분이 평균 길이가 수십 개 이상인 긴 시퀀스(데이터셋 평균 8.8~1655, 전체 평균 73)에서 평가됐다는 점을 짚습니다.</p>
+<p><b>세션 추천 쪽.</b> self-attention을 세션에 쓴 연구는 여럿 있지만 대부분 CLM(과거만 보기)이고, MLM을 쓴 것은 하나뿐이라고 정리합니다. 뉴스 도메인에 Transformer를 적용한 것은 이 논문이 처음이라고 주장합니다.</p>
+
+<h3>3. Transformers4Rec 라이브러리</h3>
+<p>HF Transformers의 구성 요소 중 토크나이저와 NLP 헤드는 버리고 <b>Transformer 본체와 설정 클래스만</b> 가져다 씁니다. 그 위에 추천에 필요한 세 가지를 더합니다. (a) 부가 특성 입력, (b) 랭킹 지표 평가, (c) 빠른 개념 이동(concept drift)을 흉내 내는 시간 순 점진 학습·평가입니다.</p>
+<p><b>파이프라인.</b> 전처리는 GPU 가속 라이브러리 NVTabular가 맡습니다. 세션·사용자별 그룹핑, 앞/뒤 N개 자르기 같은 시퀀스 전용 연산을 지원하고 결과를 Parquet로 저장합니다. 학습은 HF의 <code>Trainer</code>를 상속해 <code>train()</code>은 그대로 쓰고, <code>predict()</code>와 <code>evaluate()</code>만 추천용으로 바꿨습니다.</p>
+
+<h3>3.2 메타 아키텍처</h3>
+<p>데이터는 네 모듈을 차례로 지나갑니다. 특성 처리(여러 특성을 하나의 상호작용 임베딩으로 합침) → 시퀀스 마스킹(학습 방식에 맞게 가림) → 시퀀스 처리(GPT-2·XLNet 등 블록 수와 종류를 설정 가능) → 예측 헤드(아이템 예측 또는 시퀀스 단위 분류·회귀)입니다. 이 논문의 실험은 모두 아이템 예측 헤드에 전체 아이템 softmax와 cross-entropy를 썼습니다.</p>
+<p><b>입력 특성 병합.</b> 세션 \(u\)의 길이를 \(n_u\), \(k\)번째 위치의 item id 임베딩을 \(x_k\), 부가 특성 \(I\)개의 표현을 \(f_{1,k},\dots,f_{I,k}\)라 하면, 두 방식은 다음과 같습니다.</p>
+\[ m_k^{\text{concat}} = \text{concat}(x_k, f_{1,k}, \dots, f_{I,k}) \]
+\[ m_k^{\text{elem}} = x_k \odot \left[\mathbf{1} + f_{1,k} + \dots + f_{I,k}\right] \]
+<p>\(m_k\)는 Transformer에 들어가는 \(k\)번째 상호작용 벡터이고 \(\odot\)은 원소별 곱입니다. 원소별 병합은 Latent Cross 방식을 따릅니다. 부가 특성 임베딩은 평균 0으로 초기화되므로 대괄호 안은 평균 1 근처에서 시작합니다. 따라서 이 항은 item 임베딩의 차원별 세기를 조절하는 일종의 게이트처럼 작동합니다. 원소별 병합을 하려면 모든 임베딩의 차원이 같아야 합니다.</p>
+<p>연속형 특성은 스칼라 그대로 넣거나, 선형 투영하거나, <b>Soft One-Hot Encoding(SOHE)</b>으로 표현할 수 있습니다. SOHE는 값 하나를 학습 가능한 여러 임베딩의 가중 평균으로 바꾸는 방식입니다. 정확한 정의는 온라인 부록에 있으므로 세부는 논문 참조입니다.</p>
+<p><b>임베딩 가중치 공유(Tying).</b> 출력층 가중치를 입력 item 임베딩 행렬 \(E \in \mathbb{R}^{|V|\times d}\)와 공유합니다. 시퀀스 마지막 은닉 벡터를 \(h \in \mathbb{R}^{d}\)라 하면 다음 아이템 분포는</p>
+\[ p(i \mid \text{session}) = \text{softmax}(E\,h)_i = \frac{\exp(e_i^\top h)}{\sum_{j\in V}\exp(e_j^\top h)} \]
+<p>입니다. \(e_i\)는 아이템 \(i\)의 임베딩, \(V\)는 전체 아이템 집합입니다. 결국 점수가 "세션 벡터와 아이템 벡터의 내적"이 되므로 행렬 분해와 같은 형태가 됩니다. 저자들은 세 가지 이점을 꼽습니다. 아이템 수가 커도 파라미터가 줄고, 드문 아이템 임베딩도 출력층을 통해 매 스텝 직접 업데이트되어 정규화 효과가 있으며, MF 구조가 자연스럽게 생깁니다. 초기 실험에서 tying만으로 GRU와 모든 Transformer의 NDCG@20이 이커머스 데이터 하나에서 평균 6.7%, 뉴스 데이터 하나에서 1% 올라, 이후 모든 실험에 기본으로 켰습니다.</p>
+<p><b>정규화와 손실.</b> Dropout, weight decay, softmax 온도, LayerNorm, SSE, 라벨 스무딩을 모두 하이퍼파라미터 탐색에 넣었습니다. 대부분 차이가 크지 않았지만 <b>라벨 스무딩</b>은 학습·검증 정확도를 모두 눈에 띄게 올렸다고 합니다. 손실은 BPR, TOP1, BPR-max, TOP1-max도 지원하지만, 비교 변수가 너무 많아 실험에서는 cross-entropy만 썼습니다.</p>
+<p><b>확장성.</b> 모든 모듈이 일반 PyTorch 모듈이라, 여러 입력 시퀀스를 각각 다른 Transformer 타워로 처리해 합치거나 여러 손실을 묶은 멀티태스크 헤드를 만들 수 있습니다.</p>
+
+<h3>4.1 실험 방법론</h3>
+<p><b>점진 학습·평가.</b> 데이터를 시간 창 \(T_1,\dots,T_n\)으로 나눕니다(이커머스는 1일, 뉴스는 1시간). \(T_1..T_i\)로 학습한 모델로 \(T_{i+1}\)을 평가하고, 각 창은 한 번만 순서대로 보며 fine-tuning합니다. 매일·매시간 재학습해 배포하는 운영 환경을 흉내 낸 것입니다. 각 창의 세션은 검증과 테스트로 50:50 나누고, 최종 지표는 모든 창의 평균(Average over Time, AoT)을 랜덤 시드 5번으로 반복한 평균입니다.</p>
+<p><b>하이퍼파라미터.</b> 알고리즘·학습 방식·데이터셋 조합마다 베이지안 최적화 100회(동시 5개)로 검증 NDCG@20을 최대화했습니다. 특정 날짜에 과적합하지 않도록 탐색은 전체 기간의 앞 50%에서만 했습니다.</p>
+<p><b>지표.</b> 세션 마지막 아이템을 전체 아이템 중 Top-20으로 맞히는지 봅니다. 세션 길이가 2~20이라 사실상 모든 위치의 다음 클릭 예측을 평가하는 셈입니다. 정답이 하나뿐이므로 정답 순위를 \(r\)이라 하면</p>
+\[ \text{HR@20} = \mathbb{1}[r \le 20], \qquad \text{NDCG@20} = \frac{\mathbb{1}[r \le 20]}{\log_2(r+1)} \]
+<p>입니다. 순위까지 반영하는 NDCG@20을 주 지표로 씁니다. 유의성 검정은 Bonferroni 보정을 한 paired t-test(\(p&lt;0.05\))입니다.</p>
+<p><b>데이터셋</b>(전처리 후, 연속 중복 클릭 제거, 길이 1 세션 제외, 최대 20개로 자름):</p>
+<ul>
+<li><b>REES46</b>(이커머스, 2019년 10월 31일치): 세션 약 327만, 평균 길이 5.49, Gini 0.86.</li>
+<li><b>YOOCHOOSE</b>(RecSys Challenge 2015, 182일, 클릭만 사용): 세션 약 676만, 평균 길이 3.83, Gini 0.89.</li>
+<li><b>G1</b>(브라질 globo.com 뉴스, 16일): 세션 약 105만, 평균 길이 2.84, Gini 0.94.</li>
+<li><b>ADRESSA</b>(노르웨이 뉴스, 첫 16일): 세션 약 98만, 평균 길이 2.69, Gini 0.96.</li>
+</ul>
+<p>뉴스 쪽이 세션이 더 짧고 인기 쏠림(Gini)이 더 심합니다.</p>
+<p><b>베이스라인.</b> 기존 대규모 비교 연구에서 상위권이었던 세션 kNN 계열 V-SkNN, STAN, VSTAN(IDF를 점진 계산하도록 수정)과 GRU4Rec을 넣었습니다. GRU4Rec은 점진 학습을 지원하지 않아 창마다 전체 과거로 새로 학습(FT)하거나 최근 \(w\)개 창으로 학습(SWT, 전체 기간의 20%)했습니다. 또 메타 아키텍처 안의 Transformer 블록만 GRU로 바꾼 <b>GRU (CLM)</b>을 두어, 같은 조건에서 RNN과 Transformer만 비교할 수 있게 했습니다.</p>
+
+<h3>4.2 RQ1: 짧은 세션에서도 Transformer가 통하는가</h3>
+<p>세션 kNN은 역시 강했습니다. 특히 REES46의 HR@20 최고값은 VSTAN(0.4857)이었습니다. 이커머스 NDCG@20 베이스라인 1위는 GRU4Rec(REES46 0.2231, YOOCHOOSE 0.3442)이었습니다. 반면 뉴스에서는 GRU4Rec이 크게 밀렸고(G1 0.2596), 메타 아키텍처 안의 GRU(CLM)는 ADRESSA에서 0.3799로 좋았습니다.</p>
+<p>Transformer는 네 데이터셋 모두에서 최고 NDCG@20을 냈지만 격차는 달랐습니다. 이커머스에서는 크게(저자 표현으로 +8.95%) 앞섰고, 뉴스에서는 근소했습니다. 핵심 수치(NDCG@20)는 다음과 같습니다.</p>
+<table><tr><th>모델</th><th>REES46</th><th>YOOCHOOSE</th><th>G1</th><th>ADRESSA</th></tr>
+<tr><td>VSTAN</td><td>0.2200</td><td>0.3097</td><td>0.3586</td><td>0.3617</td></tr>
+<tr><td>GRU4Rec (FT)</td><td>0.2231</td><td>0.3442</td><td>0.2596</td><td>0.3007</td></tr>
+<tr><td>GRU (CLM)</td><td>0.2139</td><td>0.2975</td><td>0.3549</td><td>0.3799</td></tr>
+<tr><td>Transformer-XL (CLM)</td><td>0.2197</td><td>0.3585</td><td>0.3294</td><td><b>0.3811</b></td></tr>
+<tr><td>BERT (MLM)</td><td>0.2218</td><td><b>0.3750</b></td><td>0.3549</td><td>0.3725</td></tr>
+<tr><td>ELECTRA (RTD)</td><td><b>0.2430</b></td><td>0.3722</td><td><b>0.3588</b></td><td>0.3729</td></tr>
+<tr><td>XLNet (PLM)</td><td>0.2422</td><td>0.3681</td><td>0.3551</td><td>0.3673</td></tr></table>
+<p>저자들은 이커머스 세션이 더 길어 더 큰 모델이 이득을 본다고 해석합니다. 동시에 데이터셋마다 1등이 달라서 "무엇을 골라야 하나"라는 질문이 남는다고 인정하고, 이를 RQ2로 넘깁니다. GPT-2(CLM)는 GRU(CLM)와 거의 비슷했다는 점도 눈여겨볼 만합니다.</p>
+
+<h3>4.3 RQ2: 학습 방식 비교 (XLNet 고정)</h3>
+<p>RQ1의 각 모델은 "구조 + 원래 학습법"이 섞여 있었습니다. 그래서 구조를 XLNet 하나로 고정하고 학습법만 CLM, MLM, PLM(원래 방식), RTD로 바꿔 봤습니다. CLM은 \(\sum_t \log p(x_t\mid x_{&lt;t})\)를, MLM은 가린 위치 집합 \(\mathcal{M}\)에 대해 \(\sum_{t\in\mathcal{M}} \log p(x_t\mid x_{\setminus \mathcal{M}})\)를 최대화합니다. RTD는 여기에 "각 위치가 바꿔치기된 가짜인지"를 맞히는 이진 분류를 모든 위치에 추가합니다.</p>
+<table><tr><th>XLNet +</th><th>REES46</th><th>YOOCHOOSE</th><th>G1</th><th>ADRESSA</th></tr>
+<tr><td>PLM</td><td>0.2422</td><td>0.3681</td><td>0.3551</td><td>0.3673</td></tr>
+<tr><td>CLM</td><td>0.2108</td><td>0.3557</td><td>0.3551</td><td>0.3770</td></tr>
+<tr><td>MLM</td><td>0.2428</td><td><b>0.3776</b></td><td>0.3607</td><td><b>0.3822</b></td></tr>
+<tr><td>RTD</td><td><b>0.2546</b></td><td><b>0.3776</b></td><td><b>0.3609</b></td><td>0.3816</td></tr></table>
+<p><b>해석 ① MLM이 CLM보다 일관되게 낫다.</b> 학습 중에 같은 세션의 "미래" 클릭(privileged information)까지 문맥으로 쓰니 아이템 맥락을 더 잘 배웁니다. 또 매 스텝 가리는 위치가 달라져 데이터 증강 효과도 납니다.</p>
+<p><b>해석 ② MLM이 XLNet 원래 방식인 PLM보다 NDCG@20에서 모두 앞선다.</b> 저자들은 문맥이 짧을 때 MLM이 더 낫다는 신호로 봅니다.</p>
+<p><b>해석 ③ RTD가 가장 좋은 기본값이다.</b> MLM에 모든 위치에서의 판별 신호가 더해져 학습 신호가 풍부해집니다. XLNet(RTD)은 RQ1·RQ2 전체 조합 중 세 데이터셋에서 NDCG@20 1위였고, 모든 데이터셋에서 최고 성능의 평균 99.69%(NDCG·HR 모두)를 냈습니다. 가장 강한 베이스라인 대비 REES46 +14.15%, YOOCHOOSE +9.75%입니다. 저자들은 XLNet과 RTD를 조합한 것 자체가 처음이라 NLP에도 쓸모가 있을 수 있다고 덧붙입니다.</p>
+
+<h3>4.4 RQ3: 부가 특성 넣기</h3>
+<p>XLNet(MLM)을 기준으로 세 방식을 비교했습니다. (1) 연결 병합, (2) 연결 병합 + 연속형 특성은 SOHE, (3) 원소별 병합입니다. YOOCHOOSE는 쓸 만한 특성이 없어 제외했습니다(사유는 부록 B). 중요한 실무 팁이 하나 있습니다. <b>특성마다 따로 LayerNorm을 적용한 뒤 병합해야</b> 연속형 특성을 넣었을 때 성능이 올랐다고 합니다.</p>
+<table><tr><th>XLNet(MLM) +</th><th>REES46</th><th>G1</th><th>ADRESSA</th></tr>
+<tr><td>item id만</td><td>0.2428</td><td>0.3607</td><td>0.3822</td></tr>
+<tr><td>연결 병합</td><td>0.2522</td><td>0.3652</td><td><b>0.3912</b></td></tr>
+<tr><td>연결 + SOHE</td><td><b>0.2542</b></td><td><b>0.3675</b></td><td>0.3886</td></tr>
+<tr><td>원소별 병합</td><td>0.2529</td><td>0.3614</td><td>0.3892</td></tr></table>
+<p>세 방식 모두 item id만 쓸 때보다 좋았습니다. 상대 개선은 특성이 더 풍부한 REES46에서 4.72%, 뉴스 평균 2.13%입니다. REES46과 G1에서는 연결 + SOHE가, ADRESSA에서는 단순 연결이 가장 좋았습니다. 참고로 REES46에서 XLNet(MLM)+SOHE(0.2542)는 RQ2의 XLNet(RTD) item-only(0.2546)와 거의 같습니다. RTD에 부가 특성을 더하는 조합은 향후 과제로 남겼습니다.</p>
+
+<h3>5. 결론</h3>
+<p>저자들은 기여를 세 가지로 정리합니다. NLP와 세션 추천의 계보 정리, HF Transformers를 감싼 라이브러리, 그리고 구조·학습법·부가 특성을 축으로 한 체계적 실험입니다. 실무적 결론은 다음과 같습니다. 짧은 세션에서도 Transformer는 통하며 특히 이커머스에서 효과가 크다. 하나만 고른다면 XLNet+RTD가 안전한 기본값이다. tying과 라벨 스무딩은 켜 두는 게 좋다. 부가 특성은 특성별 정규화 후 연결하면 이득이다.</p>
+
+<h2>용어·배경 정리</h2>
+<p><b>세션 기반 추천.</b> 사용자 ID나 긴 이력 없이 현재 세션의 짧은 상호작용 시퀀스만으로 다음 행동을 예측하는 문제입니다. 익명 방문이 많은 뉴스·이커머스에서 중요합니다.</p>
+<p><b>Causal LM (CLM).</b> 각 위치에서 이전 토큰만 보고 다음 토큰을 예측하는 학습입니다. 추론 상황(미래를 모름)과 정확히 같지만, 한 시퀀스에서 얻는 문맥 정보가 적습니다. SASRec이 이 방식입니다.</p>
+<p><b>Masked LM (MLM).</b> 일부 위치를 [MASK]로 가리고 양방향 문맥으로 복원합니다. 추천에서는 추론 때 마지막 위치에만 마스크를 두어 다음 아이템 예측과 맞춥니다. BERT4Rec이 이 방식입니다.</p>
+<p><b>Permutation LM (PLM).</b> XLNet의 학습법으로, 분해 순서를 무작위 순열로 바꿔 autoregressive하게 예측합니다. 입력을 가리지 않으면서도 양방향 문맥을 얻을 수 있습니다.</p>
+<p><b>Replacement Token Detection (RTD).</b> ELECTRA의 학습법입니다. 가린 위치를 생성기가 그럴듯한 토큰으로 채우고, 판별기가 각 위치가 원본인지 대체됐는지 분류합니다. 모든 위치에서 손실을 얻어 학습 효율이 높습니다.</p>
+<p><b>Weight tying.</b> 입력 임베딩 행렬과 출력 softmax 가중치를 같은 행렬로 씁니다. 파라미터가 줄고, 점수가 세션 벡터와 아이템 벡터의 내적이 되어 MF와 같은 형태가 됩니다.</p>
+<p><b>Label smoothing.</b> 정답 원-핫 라벨에 작은 확률 질량을 다른 클래스로 나눠 줘 모델이 과신하지 않게 하는 정규화입니다. 일반화와 보정에 도움이 된다고 알려져 있습니다.</p>
+<p><b>Session kNN (V-SkNN, STAN, VSTAN).</b> 현재 세션과 비슷한 과거 세션을 찾아 그 세션들의 아이템을 추천하는 비신경망 방법입니다. 최근 클릭에 가중치를 주거나 시간 감쇠를 넣은 변형이 있으며, 여러 벤치마크에서 신경망보다 강했습니다.</p>
+<p><b>점진 학습·평가(AoT).</b> 시간 창 단위로 모델을 계속 fine-tuning하며 바로 다음 창을 평가하고, 모든 창의 지표를 평균합니다. 무작위 분할보다 운영 환경과 개념 이동을 잘 반영합니다.</p>
+<p><b>Gini 지수(아이템 빈도).</b> 상호작용이 소수 인기 아이템에 얼마나 몰려 있는지 보여 줍니다. 1에 가까울수록 쏠림이 심합니다. 여기서는 뉴스 데이터셋(0.94~0.96)이 이커머스(0.86~0.89)보다 높습니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<p><b>Q1. (사실)</b> Transformers4Rec이 HuggingFace Transformers에서 가져다 쓰는 구성 요소는?<br>(a) 토크나이저 (b) Transformer 아키텍처와 설정 클래스 (c) NLP 태스크 헤드 (d) 세 가지 모두</p>
+<details><summary>정답 보기</summary><p>(b). 토크나이저와 NLP 헤드는 쓰지 않고, Transformer 본체와 설정 클래스만 가져와 추천용 특성 처리와 예측 헤드를 붙였습니다.</p></details>
+<p><b>Q2. (사실)</b> 실험에서 시간 창 단위는 이커머스와 뉴스에서 각각 무엇이었고, 최종 지표는 어떻게 집계했는가?</p>
+<details><summary>정답 보기</summary><p>이커머스는 1일, 뉴스는 1시간입니다. 각 창의 테스트 세션으로 지표를 계산해 모든 창에 대해 평균(AoT)하고, 이를 랜덤 시드 5번 반복해 평균했습니다.</p></details>
+<p><b>Q3. (사실)</b> RQ3에서 YOOCHOOSE를 뺀 이유와, 연속형 특성을 넣을 때 필수였다고 보고한 기법은?</p>
+<details><summary>정답 보기</summary><p>YOOCHOOSE에는 쓸 만한 부가 특성이 부족했기 때문입니다(자세한 사유는 온라인 부록 B). 각 특성 표현에 따로 LayerNorm을 적용한 뒤 병합해야 연속형 특성 추가가 효과를 냈다고 합니다.</p></details>
+<p><b>Q4. (원리)</b> 원소별 병합 \(m_k = x_k \odot [\mathbf{1} + \sum_i f_{i,k}]\)에서 "1을 더하는" 이유는 무엇인가?</p>
+<details><summary>정답 보기</summary><p>부가 특성 임베딩은 평균 0으로 초기화되므로, 1을 더하면 곱하는 항이 평균 1에서 시작합니다. 학습 초기에는 item 임베딩이 거의 그대로 통과하고, 학습이 진행되면서 특성에 따라 차원별로 키우거나 줄이는 게이트(마스크)처럼 작동합니다. 1이 없으면 초기 출력이 0 근처로 무너집니다.</p></details>
+<p><b>Q5. (원리)</b> 임베딩 tying이 추천에서 NLP보다 더 큰 이점을 갖는 이유 두 가지를 설명하라.</p>
+<details><summary>정답 보기</summary><p>(1) 아이템 수가 단어 사전보다 훨씬 커서 출력층 파라미터를 공유하면 절감 폭이 큽니다. (2) 드문 아이템도 출력층을 통해 매 스텝 그래디언트를 받아 임베딩이 더 잘 학습됩니다. 덧붙여 점수가 세션 벡터와 아이템 임베딩의 내적이 되어 MF 구조가 생깁니다.</p></details>
+<p><b>Q6. (원리)</b> MLM이 CLM보다 나았던 이유로 저자들이 제시한 두 가지는? MLM 모델을 다음 클릭 예측에 쓰려면 추론 시 어떻게 해야 하는가?</p>
+<details><summary>정답 보기</summary><p>(1) 학습 중 세션의 미래 상호작용까지 문맥으로 써서 아이템 맥락을 더 잘 표현합니다. (2) 매 스텝 다른 위치를 가려 데이터 증강 효과가 납니다. 추론 시에는 시퀀스 끝에 마스크 토큰을 두고 그 위치의 출력을 다음 아이템 예측으로 씁니다.</p></details>
+<p><b>Q7. (결과 해석)</b> 이커머스에서는 Transformer 이득이 컸는데 뉴스에서는 작았다. 저자의 설명과, 데이터 통계에서 추가로 근거가 될 만한 점을 말하라.</p>
+<details><summary>정답 보기</summary><p>저자들은 이커머스 세션이 더 길어(평균 5.49·3.83 대 2.84·2.69) 표현력이 큰 모델이 이득을 본다고 설명합니다. 덧붙여 뉴스는 Gini가 더 높아 인기 쏠림이 심하고, 아이템 수명이 짧아 콜드스타트가 심합니다. 그래서 단순한 kNN이나 인기 기반 신호로도 상당 부분 설명됩니다.</p></details>
+<p><b>Q8. (결과 해석)</b> XLNet(RTD)을 "좋은 기본값"이라 부른 근거는? 반대로 이 주장의 약점은?</p>
+<details><summary>정답 보기</summary><p>근거: 세 데이터셋에서 NDCG@20 1위이고, 모든 데이터셋에서 최고 성능의 평균 99.69%를 냈습니다. 약점: ADRESSA에서는 MLM과 차이가 거의 없거나 약간 낮고(0.3816 대 0.3822), YOOCHOOSE에서도 MLM과 동률입니다. 또 RTD는 생성기가 추가로 필요해 학습 비용이 늘지만 그 비용은 보고되지 않았습니다.</p></details>
+<p><b>Q9. (비판)</b> 이 실험 설계에서 비교의 공정성에 의문을 제기할 수 있는 지점 두 가지를 들어라.</p>
+<details><summary>정답 보기</summary><p>예: (1) GRU4Rec은 점진 학습이 안 돼 FT/SWT로 매 창마다 새로 학습한 반면 Transformer는 fine-tuning으로 이어 학습해, 학습 프로토콜 자체가 다릅니다. (2) 손실은 cross-entropy로 고정해 GRU4Rec 원래의 강점인 BPR-max 같은 손실 조합 효과는 보지 않았습니다. (3) 지연시간·학습 비용·메모리 같은 서빙 비용이 빠져 있습니다. (4) 세션 길이를 20으로 자른 것이 긴 문맥에 강한 Transformer-XL 류에 불리할 수 있습니다.</p></details>
+<p><b>Q10. (적용)</b> 익명 방문자가 많은 쇼핑 앱에 이 결과를 적용해 세션 추천 모델을 처음 만든다면 어떤 순서로 실험하겠는가?</p>
+<details><summary>정답 보기</summary><p>예시: (1) VSTAN·STAN 같은 세션 kNN을 강한 베이스라인으로 먼저 세움 → (2) tying과 라벨 스무딩을 켠 XLNet(또는 BERT)+MLM을 item id만으로 학습해 시간 순 점진 평가로 비교 → (3) RTD를 추가해 이득과 학습 비용을 확인 → (4) 카테고리·가격 등 부가 특성을 특성별 LayerNorm 후 연결 병합(연속형은 SOHE 비교) → (5) 온라인 A/B 전에 서빙 지연을 측정합니다.</p></details>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#23</b> gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling — CLM 기반 SASRec의 학습 손실과 과신 문제를 다룹니다. 이 논문이 전체 softmax+CE를 쓴 선택과 대비됩니다.</li>
+<li><b>#18</b> Denoising Self-Attentive Sequential Recommendation — self-attention 시퀀스 추천에서 잡음 상호작용을 걸러 내는 방법입니다.</li>
+<li><b>#14</b> ADER: Adaptively Distilled Exemplar Replay Towards Continual Learning for Session-based Recommendation — 세션 추천의 점진(연속) 학습 문제를 정면으로 다룹니다.</li>
+<li><b>#81</b> Incorporating Time in Sequential Recommendation Models — 이 논문이 언급한 시간 간격·위치 정보 처리 문제를 이어서 봅니다(예정).</li>
+<li><b>#97</b> eSASRec: Enhancing Transformer-based Recommendations in a Modular Fashion — 학습 목표·손실·구조를 모듈 단위로 갈아 끼우며 비교하는 후속 관점입니다(예정).</li>
+</ul>
+
+</main>
+</body>
+</html>
