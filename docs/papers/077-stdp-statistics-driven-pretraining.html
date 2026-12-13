@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond the Sequence: Statistics-Driven Pre-training for Stabilizing Sequential Recommendation Model</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-14</span></div>
+<h1>Beyond the Sequence: Statistics-Driven Pre-training for Stabilizing Sequential Recommendation Model</h1>
+<p class="meta">Sirui Wang, Peiguang Li, Yunsen Xian, Hongzhi Zhang (Meituan · Tsinghua University) · RecSys 2023 Short Papers 트랙</p>
+<div class="chips"><span>2023</span><span>Meituan</span><span>Short Papers</span><span>순차 추천</span><span>사전학습</span><span>디노이징</span><span>SASRec</span><span>공출현 통계</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3604915.3608821">10.1145/3604915.3608821</a> · arXiv: <a href="https://arxiv.org/abs/2404.05342">2404.05342</a> · PDF: <a href="https://arxiv.org/pdf/2404.05342v1">arXiv PDF</a> · 수상: 없음 · 읽기 약 12분</p>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 핵심.</b> 사용자의 행동 시퀀스에는 "여러 후보 중 아무거나 고름", "순서를 섞어서 봄" 같은 무작위성이 섞여 있으니, 개별 아이템보다 안정적인 <b>통계 정보(아이템 공출현, 시퀀스 내 빈출 속성)</b>를 감독 신호로 삼아 SASRec을 사전학습하면 학습이 안정되고 성능이 오른다는 주장입니다.</p>
+<p><b>풀려는 문제.</b> 다음 아이템 예측은 "실제로 고른 단 하나"만 정답으로 취급합니다. 그런데 비슷한 후보가 여럿이었다면 실제 선택은 반쯤 우연이고, 이런 정답 신호는 흔들립니다. 기존 디노이징 연구는 노이즈 아이템을 찾아 지우거나 고치는데, 저자들은 노이즈를 정확히 찾아내기 어렵고(오류 누적), 무작위 선택에도 선호 정보가 있다고 봅니다.</p>
+<p><b>핵심 아이디어.</b> 개별 아이템은 흔들려도 그 아이템이 속한 "통계적 집단"은 안정적이라는 직관입니다. 세 가지 사전학습 과제를 추가합니다. ① CIP: 다음 아이템 대신 공출현 상위 아이템 중 하나를 맞히게 해 주의를 여러 적합 후보로 분산. ② PSS: 아이템 일부를 공출현 아이템으로 바꾸고 순서를 섞은 짝 시퀀스와 원 시퀀스의 표현을 가깝게. ③ FAP: 지금까지의 구간에서 자주 나온 속성을 맞히게 해 장기 선호를 포착. 여기에 S3-Rec의 IAP(아이템 속성 예측)를 더해 사전학습 후 다음 아이템 예측으로 파인튜닝합니다.</p>
+<p><b>주요 결과.</b> Meituan, Amazon Beauty/Sports/Toys, Yelp, LastFM 6개 데이터셋에서 모든 지표 최고 성능을 기록했습니다. MRR 기준으로 베이스인 SASRec<sub>IAP</sub> 대비 평균 17.66%, 이전 최고였던 S3-Rec 대비 평균 7.93% 향상이라고 보고합니다. 예컨대 Meituan MRR은 S3-Rec 0.3421 → 0.3798입니다. GRU4Rec에 붙여도 개선된다고 합니다.</p>
+<p><b>한계.</b> 평가가 정답 1개 + 무작위 음성 99개의 샘플링 평가라 실제 전체 랭킹 성능과 차이가 있을 수 있습니다. 비교 대상이 2020년 전후 방법(S3-Rec까지)에 그치고, 저자도 다른 디노이징·대조학습 방법과 비교하지 못했다고 인정합니다. "노이즈 때문에 불안정하다"는 가설을 직접 측정한 분석(학습 곡선 분산 등)도 없습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론 — 무작위 행동이 왜 문제인가</h3>
+<p>순차 추천은 사용자가 시간순으로 접근(클릭·구매)한 아이템 목록에서 다음 아이템을 예측합니다. 시퀀스에는 장기 선호와 최근의 일시적 관심이 함께 담겨 있습니다. GRU4Rec, GNN 계열, SASRec·BERT4Rec 같은 Transformer 계열, 대조학습·자기지도학습 패러다임까지 많은 발전이 있었지만, 저자들은 실서비스에서 관찰되는 <b>무작위 노이즈</b>가 여전히 미해결이라고 봅니다.</p>
+<p>무작위 노이즈의 두 형태를 듭니다. 첫째, 비슷하게 적합한 후보 여러 개 중 하나를 사실상 임의로 고르는 경우. 둘째, 여러 아이템을 임의의 순서로 보는 경우. 두 경우 모두 "다음 아이템"이라는 정답이 사용자 선호를 안정적으로 대표하지 못하고, 모델 최적화를 흔듭니다.</p>
+<p>기존 대응으로는 신뢰할 수 없는 인스턴스를 걸러내는 필터, 반사실적(counterfactual) 시퀀스를 합성하는 방법, 노이즈 아이템을 먼저 교정한 뒤 학습하는 2단계 방법(STEAM 계열) 등이 있습니다. 저자들은 이들이 노이즈 위치를 찾는 단계에서 오류가 누적되고, 무작위로 고른 아이템도 선호 정보를 담고 있다는 점을 놓친다고 비판합니다. 그래서 노이즈를 제거하는 대신 <b>더 안정적인 정보로 노이즈의 영향을 희석</b>하는 방향을 택합니다. 저자 스스로 이것도 넓게 보면 디노이징 계열이라고 위치를 정합니다.</p>
+
+<h3>2. 관련 연구 — 비슷한 아이디어와의 차이</h3>
+<p>MF 같은 일반 추천, 마르코프 체인부터 GRU·CNN·GNN·Transformer에 이르는 순차 추천, S3-Rec 같은 보조정보+자기지도 방법을 간단히 훑습니다.</p>
+<p>가장 가까운 선행 연구는 세션 간 전역 공출현을 쓰는 다중 단위 대조학습(Xie et al.)입니다. 차이는 두 가지입니다. ① 단순 공출현 횟수 대신 <b>Jaccard 유사도</b>를 써서 휴지·치약처럼 누구나 사는 고빈도 아이템이 공출현 상위를 독차지하는 문제를 줄입니다. ② 통계를 <b>방향성 있게</b> 계산합니다. 아이템 뒤에 등장한 후속 아이템만 셉니다. 카메라를 산 사람에게 다음으로 렌즈가 아니라 또 카메라를 예측하게 만드는 순환 문제를 피하려는 것입니다. 또 기존 증강(crop, mask, reorder) 중 reorder에 "공출현 아이템으로 치환"을 더한 것이 PSS라고 설명합니다.</p>
+
+<h3>3. 방법 — STDP 프레임워크</h3>
+<p><b>백본.</b> SASRec을 그대로 씁니다. 사용자 \(u\)의 시퀀스 \(S_u=\{i_1,\dots,i_n\}\)를 임베딩(\(\mathbf{E}_{S_u}\in\mathbb{R}^{n\times d}\))하고 위치 임베딩을 더한 뒤, \(L\)개의 self-attention 블록(멀티헤드 어텐션 + point-wise FFN)으로 인코딩해 \(\hat{\mathbf{E}}^L_{S_u}\)를 얻습니다. 각 아이템 \(i\)는 속성 집합 \(A_i\)를 가집니다. 시점 \(t\)에서 다음 아이템 점수는 아이템 임베딩과 시퀀스 표현의 내적입니다.</p>
+\[ P(i \mid S_{u,1:t}) = \mathbf{e}_i \cdot \hat{\mathbf{E}}^L_{S_u,t} \]
+<p>여기서 \(\mathbf{e}_i\)는 아이템 \(i\)의 임베딩, \(\hat{\mathbf{E}}^L_{S_u,t}\)는 마지막 층에서 \(t\)번째 위치의 출력입니다.</p>
+
+<p><b>통계 1: 방향성 Jaccard 공출현.</b> 각 아이템 \(i\)에 대해 공출현 상위 \(k\)개 집합 \(C_i\)를 만듭니다.</p>
+\[ \mathrm{Jaccard}(i_a,i_b)=\frac{cnt(i_a,i_b)}{cnt(i_a)+cnt(i_b)-cnt(i_a,i_b)} \]
+<p>\(cnt(i_a)\), \(cnt(i_b)\)는 각 아이템을 포함한 시퀀스 수, \(cnt(i_a,i_b)\)는 \(i_b\)가 \(i_a\)의 <b>후속</b> 아이템으로 등장한 시퀀스 수입니다. 분모가 합집합 크기 역할을 하므로, 어디에나 등장하는 인기 아이템은 분모가 커져 점수가 깎입니다. 데이터 누수를 막기 위해 각 시퀀스의 앞쪽 \(n-2\)개(검증·테스트용 마지막 두 아이템 제외)만으로 통계를 냅니다.</p>
+
+<p><b>과제 1: CIP (Co-occurred Items Prediction).</b> 시점 \(t\)의 아이템 \(i\)에 대해 \(C_i\)에서 양성 \(i_p\), 나머지 전체 \(\mathcal{I}-C_i\)에서 음성 \(i_n\)을 무작위로 뽑아 pairwise 랭킹 손실을 씁니다.</p>
+\[ L_{cip}=-\sum_t \log\Big(\sigma\big(P(i_p\mid S_{u,1:t})\big)-\sigma\big(P(i_n\mid S_{u,1:t})\big)\Big) \]
+<p>\(\sigma\)는 시그모이드입니다. 직관은 "실제로 고른 하나"가 아니라 "고를 만했던 후보군"을 정답 분포로 주는 것, 즉 일종의 라벨 스무딩입니다. 매 스텝 양성을 다시 뽑으므로 학습 전체로 보면 모델이 \(C_i\) 전체에 확률 질량을 나누게 됩니다. (식 그대로면 로그 안의 값이 음수가 될 수 있어, 실제 구현은 BPR류 형태일 가능성이 있으나 논문에 표기된 형태를 옮겼습니다.)</p>
+
+<p><b>과제 2: PSS (Paired Sequence Similarity).</b> 원 시퀀스의 각 아이템을 확률 \(p_{rpc}\)(실험에서 0.2)로 그 아이템의 공출현 아이템 하나로 치환하고, 이어서 순서를 무작위로 섞어 짝 시퀀스 \(S_{u_p}\)를 만듭니다. "여러 후보 중 아무거나"와 "아무 순서로"라는 두 무작위성을 입력 쪽에서 흉내 내는 증강입니다. 같은 SASRec으로 두 시퀀스를 인코딩한 뒤 R-Drop처럼 양방향 KL을 줄입니다.</p>
+\[ L_{pss}=\sum_t \tfrac{1}{2}\Big(KL(\hat{\mathbf{E}}^L_{S_u,1:t}\,\|\,\hat{\mathbf{E}}^L_{S_{u_p},1:t})+KL(\hat{\mathbf{E}}^L_{S_{u_p},1:t}\,\|\,\hat{\mathbf{E}}^L_{S_u,1:t})\Big) \]
+<p>KL은 표현 벡터의 차원 \(j=1..d\)별로 계산한다고 적혀 있습니다. 표준적인 형태는 \(KL(e_1\|e_2)=\sum_j e_{1,j}\log(e_{1,j}/e_{2,j})\)인데, 논문 본문 식 (5)는 인쇄상 형태가 달라 보이므로 정확한 정규화(softmax 등) 방식은 논문 참조입니다. 핵심은 "노이즈만 다른 두 시퀀스가 같은 표현을 갖게" 하여 표현이 무작위성에 둔감해지도록 하는 일관성 정규화입니다.</p>
+
+<p><b>통계 2와 과제 3·4: IAP와 FAP.</b> IAP는 S3-Rec에서 빌려온 과제로, 시점 \(t\)의 아이템 \(i\)의 속성 \(A_i\)에서 양성 \(a_p\), 나머지에서 음성 \(a_n\)을 뽑아 같은 pairwise 손실로 학습합니다. 아이템 표현에 속성 정보를 주입하는 역할입니다.</p>
+<p>새로 제안한 FAP는 이를 시퀀스 단위로 올린 것입니다. 앞 \(t\)개 아이템 구간 \(S_{u,1:t}\)에서 속성 집합들을 모아 가장 자주 나온 상위 \(k\)개를 그 구간의 장기 선호 속성 \(F_t\)로 정하고, \(F_t\) 안/밖에서 양성·음성을 뽑아 같은 형태의 손실 \(L_{fap}\)을 씁니다. 하나하나의 클릭은 흔들려도 "이 사람은 꾸준히 일식·강남 근처를 본다" 같은 빈출 속성은 안정적이라는 발상입니다.</p>
+
+<p><b>최적화.</b> 사전학습 단계에서는 네 손실을 가중합합니다.</p>
+\[ L_{pre}=\lambda_{cip}L_{cip}+\lambda_{pss}L_{pss}+\lambda_{iap}L_{iap}+\lambda_{fap}L_{fap} \]
+<p>파인튜닝 단계에서는 다음 아이템 예측(NIP)만 씁니다. 형태는 같은 pairwise 손실이고, \(i_p\)가 실제 다음 아이템, \(i_n\)이 음성 샘플입니다. 즉 통계 신호는 "초기화"로만 들어가고, 최종 목적은 원래 과제입니다.</p>
+
+<h3>4. 실험</h3>
+<p><b>데이터.</b> S3-Rec이 공개한 전처리 데이터 6종을 씁니다. 시퀀스 수/아이템 수/시퀀스당 평균 길이/아이템당 속성 수는 다음과 같습니다.</p>
+<table>
+<tr><th>데이터</th><th>#Seq</th><th>#Items</th><th>길이</th><th>속성/아이템</th></tr>
+<tr><td>Meituan</td><td>13,622</td><td>20,062</td><td>54.9</td><td>8.8</td></tr>
+<tr><td>Beauty</td><td>22,363</td><td>12,101</td><td>8.9</td><td>3.7</td></tr>
+<tr><td>Sports</td><td>25,598</td><td>18,357</td><td>8.3</td><td>6.0</td></tr>
+<tr><td>Toys</td><td>19,412</td><td>11,924</td><td>8.6</td><td>4.3</td></tr>
+<tr><td>Yelp</td><td>30,431</td><td>20,033</td><td>10.4</td><td>4.8</td></tr>
+<tr><td>LastFM</td><td>1,090</td><td>3,646</td><td>48.2</td><td>31.5</td></tr>
+</table>
+<p>Meituan은 카테고리·위치·키워드를 속성으로 주고, 나머지는 카테고리만 속성으로 씁니다.</p>
+<p><b>설정.</b> 공출현 집합·속성 집합·빈출 속성 집합 크기는 모두 20, PSS 치환율 0.2, 시퀀스 길이 50, 배치 256. \(\lambda\)는 {0.1, 0.3, 0.5, 0.8, 1.0}에서 각각 탐색해 최종 0.3, 0.3, 0.8, 0.5로 정했습니다(논문은 \(\lambda_1..\lambda_4\)로만 표기). 마지막 아이템은 테스트, 그 앞은 검증, 나머지는 학습에 씁니다(leave-one-out). 지표는 HR@5/10, NDCG@5/10, MRR이며, 정답 1개에 다른 시퀀스에서 무작위로 뽑은 음성 99개를 붙인 <b>샘플링 평가</b>입니다.</p>
+<p><b>베이스라인.</b> SASRec, IAP로 사전학습한 SASRec<sub>IAP</sub>(본 방법의 직접 베이스), BERT4Rec, 속성을 입력에 직접 넣는 FDSA, 그리고 당시 SOTA인 S3-Rec.</p>
+
+<p><b>전체 결과(MRR 핵심 행).</b></p>
+<table>
+<tr><th>데이터</th><th>SASRec<sub>IAP</sub></th><th>S3-Rec</th><th>STDP</th><th>vs S3-Rec</th></tr>
+<tr><td>Meituan</td><td>0.3394</td><td>0.3421</td><td>0.3798</td><td>+11.02%</td></tr>
+<tr><td>Beauty</td><td>0.3165</td><td>0.3340</td><td>0.3535</td><td>+5.84%</td></tr>
+<tr><td>Sports</td><td>0.2785</td><td>0.3071</td><td>0.3247</td><td>+5.73%</td></tr>
+<tr><td>Toys</td><td>0.3114</td><td>0.3202</td><td>0.3495</td><td>+9.15%</td></tr>
+<tr><td>Yelp</td><td>0.4107</td><td>0.4190</td><td>0.4644</td><td>+10.84%</td></tr>
+<tr><td>LastFM</td><td>0.2296</td><td>0.3072</td><td>0.3225</td><td>+4.98%</td></tr>
+</table>
+<p>모든 데이터셋·지표에서 최고이며 최고 베이스라인 대비 개선은 t-검정 p&lt;0.05로 유의하다고 보고합니다. 베이스 대비 개선 폭은 LastFM이 특히 큽니다(MRR +40.46%). 다만 LastFM에서는 SASRec<sub>IAP</sub>가 오히려 SASRec보다 낮은 이상한 베이스라서 이 수치는 감안해서 봐야 합니다. HR@10에서 S3-Rec 대비 개선은 Sports 1.14%, Toys 1.84%로 작고, NDCG·MRR처럼 상위 순위에 민감한 지표에서 개선이 더 큽니다. 공출현 기반 신호가 "정답을 맨 위로 올리는" 쪽에 더 기여한다고 해석할 여지가 있습니다.</p>
+<p>저자들의 해석: SASRec<sub>IAP</sub>가 속성을 입력으로 직접 넣은 FDSA보다 좋은 것은 아이템과 속성 정보가 서로 다른 측면을 표현해, 입력에서 섞으면 오히려 불일치가 생기기 때문이라고 봅니다. S3-Rec의 강점(내재 상관 + 사전학습)을 계승하면서 통계 정보로 무작위 노이즈를 다룬 것이 차별점이라고 정리합니다.</p>
+
+<p><b>어블레이션(Meituan/Beauty/Yelp, HR@10·NDCG@10·MRR).</b></p>
+<ul>
+<li><b>사전학습 대신 멀티태스크</b>(− Pre-train): 대부분 지표에서 약간 하락(Meituan MRR 0.3798→0.3701). Yelp HR@10은 오히려 0.7998로 더 높아 예외가 있습니다. 저자는 멀티태스크가 최적화 목표를 분산시키기 때문이라고 추정합니다.</li>
+<li><b>− CIP</b>: 소폭 하락(Meituan MRR 0.3688). <b>− PSS</b>: 더 크게 하락(0.3519). 시퀀스 단위로 작동하는 PSS가 표현에 더 직접 기여한다는 해석입니다.</li>
+<li><b>− (CIP&amp;PSS)</b>: 전체 변형 중 최저(Meituan MRR 0.3417, Yelp MRR 0.4268). 공출현 정보의 중요성을 보여 준다고 봅니다.</li>
+<li><b>− FAP</b>: 약간 하락. <b>− IAP</b>도 약간 하락. 둘 다 빼면(− IAP&amp;FAP) 확실히 하락(Beauty MRR 0.3370). 저자는 −IAP와 −IAP&amp;FAP의 차이로 FAP의 독립적 기여를, 둘 다 뺐을 때의 하락으로 속성 정보 자체의 기여를 확인했다고 봅니다.</li>
+</ul>
+<p>흥미로운 점은 Beauty의 − Pre-train MRR(0.3536)이 최종 결과(0.3535)와 사실상 같다는 것입니다. 데이터셋에 따라 "사전학습 vs 멀티태스크" 차이는 작습니다.</p>
+
+<p><b>일반화.</b> 공개 GRU4Rec 구현에 추가 튜닝 없이 STDP를 붙여 Meituan·Beauty·Yelp에서 GRU4Rec, GRU4Rec+IAP, GRU4Rec+STDP를 비교했고, STDP가 뚜렷하게 개선된다고 그림으로 보여 줍니다(구체 수치는 그림에만 있어 논문 참조).</p>
+
+<h3>5. 결론</h3>
+<p>행동 시퀀스의 무작위성이 감독 신호를 불안정하게 만든다는 문제를 제기하고, 통계 정보 기반 사전학습이라는 단순한 해법으로 베이스 대비 평균 17.66%, 기존 최고 대비 7.93%(MRR) 개선을 얻었다고 정리합니다. 데이터·코드·평가 체계의 제약으로 다른 관련 방법과는 비교하지 못했다는 한계를 직접 밝히고, 커뮤니티가 무작위 노이즈 문제에 더 주목하길 바란다고 맺습니다.</p>
+
+<div class="callout"><b>실무 관점 메모.</b> 이 방법의 부품은 모두 오프라인 통계(공출현 Jaccard, 빈출 속성)와 학습 시 보조 손실이라 서빙 비용이 늘지 않습니다. 이미 SASRec류를 쓰고 있다면 "다음 아이템 정답을 공출현 후보로 부드럽게 만들기"와 "치환+셔플 증강 일관성 손실"은 비교적 쉽게 실험해 볼 수 있는 아이디어입니다. 다만 샘플링 평가 결과이므로 전체 아이템 랭킹으로 재검증이 필요합니다.</div>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>SASRec</b>: 단방향(causal) self-attention으로 과거 아이템 시퀀스를 인코딩해 다음 아이템을 예측하는 Transformer 기반 순차 추천 모델입니다. 이 논문의 백본입니다.</li>
+<li><b>S3-Rec</b>: 아이템-속성, 시퀀스-아이템 등 내재 상관관계를 상호정보 최대화 사전학습 과제로 학습한 뒤 SASRec을 파인튜닝하는 방법입니다. IAP 과제와 실험 데이터의 출처입니다.</li>
+<li><b>사전학습-파인튜닝</b>: 먼저 보조 과제로 표현을 학습하고, 그 가중치로 초기화해 본 과제만으로 추가 학습하는 2단계 방식입니다. 멀티태스크(동시 학습)와 대비됩니다.</li>
+<li><b>Jaccard 유사도</b>: 두 집합의 교집합 크기를 합집합 크기로 나눈 값입니다. 단순 공출현 횟수와 달리 인기 아이템의 과대평가를 억제합니다.</li>
+<li><b>Pairwise 랭킹 손실(BPR류)</b>: 양성 점수가 음성 점수보다 높도록 둘의 차이에 로그-시그모이드 등을 씌운 손실입니다. 추천에서 암묵적 피드백 학습의 표준입니다.</li>
+<li><b>R-Drop / 양방향 KL</b>: 같은 입력의 두 가지 변형(드롭아웃 등)에서 나온 출력 분포의 KL을 양쪽 방향으로 더해 줄이는 일관성 정규화입니다. PSS가 이 형태를 차용합니다.</li>
+<li><b>라벨 스무딩</b>: 정답 하나에 확률 1을 주는 대신 다른 후보에도 일부 확률을 나눠 주는 정규화입니다. CIP는 공출현 집합을 이용한 "데이터 기반" 스무딩으로 볼 수 있습니다.</li>
+<li><b>샘플링 평가(1+99)</b>: 정답과 무작위 음성 99개 사이에서만 순위를 매기는 평가로, 전체 아이템 랭킹과 결과가 다를 수 있어 최근에는 신뢰성 문제가 자주 지적됩니다.</li>
+<li><b>Leave-one-out 분할</b>: 시퀀스의 마지막 아이템을 테스트, 그 직전을 검증으로 쓰는 분할입니다. 통계 계산 시 앞 \(n-2\)개만 쓰는 이유가 여기 있습니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실, 객관식) STDP가 백본으로 사용한 모델은? ① BERT4Rec ② GRU4Rec ③ SASRec ④ FDSA
+<details><summary>정답 보기</summary>③ SASRec. GRU4Rec은 일반화 검증용으로 별도로 붙여 본 모델이고, BERT4Rec·FDSA는 베이스라인입니다.</details></li>
+<li>(사실, 객관식) 공출현 통계를 계산할 때 데이터 누수를 막기 위해 쓴 범위는? ① 전체 시퀀스 ② 각 시퀀스의 앞 \(n-2\)개 ③ 각 시퀀스의 마지막 10개 ④ 테스트 세트만
+<details><summary>정답 보기</summary>② 마지막 두 아이템이 검증·테스트에 쓰이므로 그 앞 \(n-2\)개만으로 통계를 냅니다.</details></li>
+<li>(사실, 서술) STDP가 사전학습에 쓰는 네 과제의 이름과, 그중 이 논문이 새로 제안한 것은?
+<details><summary>정답 보기</summary>CIP, PSS, FAP, IAP. IAP는 S3-Rec에서 빌려왔고, CIP·PSS·FAP가 새로 제안된 과제입니다.</details></li>
+<li>(원리, 서술) 공출현을 단순 횟수가 아닌 Jaccard로, 그리고 "후속 아이템"만으로 계산하는 이유를 각각 설명하세요.
+<details><summary>정답 보기</summary>Jaccard는 분모에 두 아이템의 등장 수가 들어가 휴지·치약 같은 고빈도 아이템이 모든 아이템의 공출현 상위를 차지하는 것을 막습니다. 방향성(후속만)은 이미 산 아이템을 다시 예측하게 만드는 순환을 피하고 보완재(카메라→렌즈) 관계를 잡기 위함입니다.</details></li>
+<li>(원리, 서술) CIP가 "무작위 선택" 노이즈를 완화하는 메커니즘을 라벨 스무딩 관점에서 설명하세요.
+<details><summary>정답 보기</summary>실제 다음 아이템은 여러 적합 후보 중 우연히 고른 것일 수 있습니다. CIP는 공출현 상위 집합에서 매번 양성을 무작위로 뽑아, 모델이 단일 정답이 아니라 후보군 전체에 점수를 나누도록 학습시킵니다. 이는 데이터에서 유도한 부드러운 정답 분포를 주는 효과로, 흔들리는 단일 정답 신호에 과적합하는 것을 줄입니다.</details></li>
+<li>(원리, 객관식) PSS의 짝 시퀀스 생성 과정으로 옳은 것은? ① 아이템을 마스킹한다 ② 아이템 일부를 공출현 아이템으로 치환한 뒤 순서를 섞는다 ③ 시퀀스를 잘라낸다 ④ 다른 사용자의 시퀀스를 가져온다
+<details><summary>정답 보기</summary>② 치환율 0.2로 공출현 아이템으로 바꾸고 순서를 무작위로 섞어, "후보 중 아무거나"와 "아무 순서로"라는 두 무작위성을 흉내 냅니다. 이후 두 표현의 양방향 KL을 줄입니다.</details></li>
+<li>(결과 해석, 서술) 어블레이션에서 −PSS가 −CIP보다 성능 하락이 큰 이유에 대한 저자의 해석은?
+<details><summary>정답 보기</summary>PSS는 시퀀스 표현 단위에서 작동하므로 최종적으로 필요한 시퀀스 표현에 더 직접 기여하고, CIP는 아이템 단위 예측 과제라 영향이 간접적이라는 해석입니다. 예: Meituan MRR −CIP 0.3688, −PSS 0.3519.</details></li>
+<li>(결과 해석, 서술) LastFM에서 베이스 대비 개선(MRR +40.46%)이 유난히 큰데, 이 수치를 그대로 받아들이기 어려운 이유는?
+<details><summary>정답 보기</summary>LastFM에서 베이스인 SASRec<sub>IAP</sub>(0.2296)가 IAP 없는 SASRec(0.2364)보다도 낮아 베이스 자체가 약합니다. 가장 강한 베이스라인 S3-Rec(0.3072) 대비로는 약 5%로, 이쪽이 더 공정한 비교입니다. 또 LastFM은 시퀀스 1,090개로 작아 분산도 큽니다.</details></li>
+<li>(비판, 서술) 이 논문의 평가 방식이 가진 한계와, 실무 도입 전 해야 할 검증을 제시하세요.
+<details><summary>정답 보기</summary>정답 1개 + 무작위 음성 99개의 샘플링 평가는 전체 랭킹 결과와 순위가 뒤바뀔 수 있습니다. 또 비교 대상이 S3-Rec까지로 대조학습(CL4SRec 등)·디노이징 방법과 비교가 없습니다. 전체 아이템 랭킹(또는 인기도 기반 음성) 평가, 최신 베이스라인 비교, "불안정성 감소"를 직접 보여 주는 지표(시드 간 분산, 학습 곡선) 확인이 필요합니다.</details></li>
+<li>(적용, 서술) 여러분 서비스의 SASRec 기반 모델에 STDP 아이디어 중 하나를 적용한다면 무엇을, 어떤 위험을 고려해 적용하겠습니까?
+<details><summary>정답 보기</summary>예시 답안: 오프라인 공출현 Jaccard 테이블만 있으면 되는 CIP나 PSS를 보조 손실로 추가하는 것이 가장 저렴합니다. 위험은 ① 공출현 통계가 인기 편향·과거 추천 노출 편향을 그대로 담아 피드백 루프를 강화할 수 있음, ② 치환·셔플이 순서가 중요한 도메인(에피소드 시청 등)에서는 오히려 정보 손실, ③ 신규 아이템은 공출현 통계가 없음(콜드스타트). 주기적 통계 갱신과 도메인별 셔플 강도 조정이 필요합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#18</b> Denoising Self-Attentive Sequential Recommendation — 어텐션을 희소화해 노이즈 아이템을 걸러내는 "제거형" 디노이징. STDP의 "희석형" 접근과 대비해 보기 좋습니다.</li>
+<li><b>#23</b> gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling — 같은 SASRec 계열에서 음성 샘플링 손실의 과신 문제를 다룹니다.</li>
+<li><b>#88</b> Covariance-Aware Newton-Schulz Orthogonalization for Noise-Robust Sequential Recommendation — 순차 추천의 노이즈 강건성을 다른 각도에서 다루는 최근 연구(예정).</li>
+<li><b>#99</b> Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling? — 순서 정보의 실제 중요성을 묻는 논문으로, PSS의 "순서 섞기" 증강과 연결해 읽을 만합니다(예정).</li>
+<li><b>#75</b> Transformers4Rec — 같은 순차 추천 토픽의 Transformer 프레임워크.</li>
+</ul>
+
+</main>
+</body>
+</html>
