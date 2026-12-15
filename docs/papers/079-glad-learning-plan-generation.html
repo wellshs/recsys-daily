@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative Learning Plan Recommendation for Employees: A Performance-aware Reinforcement Learning Approach</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-16</span></div>
+<h1>Generative Learning Plan Recommendation for Employees: A Performance-aware Reinforcement Learning Approach</h1>
+<p class="meta">Zhi Zheng (USTC), Ying Sun (HKUST-GZ), Xin Song (Baidu), Hengshu Zhu (BOSS Zhipin), Hui Xiong (HKUST-GZ) · RecSys 2023 Long Papers 트랙 (pp. 443–454)</p>
+<div class="chips"><span>2023</span><span>Baidu</span><span>Long Papers</span><span>학습 계획 추천</span><span>생성형 시퀀스</span><span>강화학습(SCST)</span><span>GAN 패러다임</span><span>인재 관리</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3604915.3608795">10.1145/3604915.3608795</a> · arXiv: 없음(확인 시점 기준) · PDF: <a href="https://dl.acm.org/doi/pdf/10.1145/3604915.3608795">ACM DL</a> · 수상: 없음 · 읽기 약 13분</p>
+<div class="callout warn">원문 미확보: 초록 기반 작성. arXiv 검색 결과가 없고, Semantic Scholar의 openAccessPdf(ACM DL, BRONZE)는 이 실행 환경에서 403으로 막혔으며, 웹 검색으로도 공개 사본을 찾지 못했습니다. 아래 해설은 초록·서지 정보와 SCST·SeqGAN·Transformer 등 관련 분야의 일반 배경지식으로 재구성했습니다. 데이터셋 규모·베이스라인 전체 목록·결과 수치는 확인하지 못해 "논문 참조"로 둡니다. 수식은 이해를 돕기 위한 <b>해설자의 정식화</b>입니다.</div>
+
+<h2>3분 요약</h2>
+<p><b>핵심 주장.</b> 사내 교육 플랫폼에서 직원에게 강의를 추천할 때 "클릭할 만한 강의"가 아니라 "들으면 업무 성과가 오를 강의들을, 올바른 순서로 묶은 학습 계획"을 생성해야 하며, 이를 성과 예측기와 합리성 판별기를 보상으로 쓰는 강화학습 생성기(GLAD)로 풀 수 있다는 주장입니다.</p>
+<p><b>풀려는 문제.</b> 기존 강의 추천은 학습자의 선호(클릭·수강)를 맞히는 데 집중합니다. 그러나 직원이 좋아하는 강의가 경력 개발에 맞는 강의라는 보장은 없습니다. 또 학습 계획은 집합이 아니라 순서가 있는 시퀀스여서, 강의 간 상호 관계(선수 관계, 보완 관계)와 순서 효과를 다뤄야 하고, 생성 결과가 상식적으로 "말이 되는" 계획이어야 합니다.</p>
+<p><b>핵심 아이디어.</b> 세 모듈을 둡니다. (1) 직원 프로필과 학습 이력으로 업무 성과를 예측하는 <b>성과 예측기</b>, (2) 생성된 계획이 실제 계획처럼 합리적인지 판정하는 <b>합리성 판별기</b> — 둘은 같은 Transformer 구조지만 파라미터와 역할이 다릅니다. (3) gated Transformer와 cross-attention으로 계획을 한 강의씩 생성하는 <b>생성기</b>. 두 평가 모듈 출력의 가중합을 보상으로 삼아 SCST 정책경사로 생성기를 학습하고, 판별기는 GAN처럼 생성기와 번갈아 학습합니다. 정답 레이블("이 계획이 최적")이 없어도 "성과가 오를 것으로 예측되면서 현실적인 계획"이라는 대리 목표로 학습할 수 있다는 점이 직관입니다.</p>
+<p><b>주요 결과.</b> 초록은 실제 기업 데이터에서 SOTA 베이스라인 대비 효과를 보였고, 인재 관리 측면의 흥미로운 발견도 제시했다고 밝힙니다. 구체적 데이터 규모, 지표, 수치는 논문 참조입니다(저자 소속상 Baidu의 사내 학습 데이터로 추정되나 원문 확인 필요).</p>
+<p><b>한계와 남는 질문.</b> 보상이 "학습된 성과 예측기"이므로, 예측기의 편향이나 인과가 아닌 상관을 생성기가 그대로 착취(reward hacking)할 위험이 있습니다. 오프라인 평가만으로 "실제로 성과가 올랐는가"를 검증하기는 어렵고, 성과 평가 자체의 공정성 문제도 남습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<div class="callout">원문 섹션 구조를 확인하지 못해, 초록이 밝힌 흐름(동기 → 기존 한계 → 문제 정의 → 예측기·판별기 → 생성기 → RL/GAN 학습 → 실험·발견)을 따라 정리했습니다. 초록이 말한 것과 해설자의 배경·해석을 구분해 적습니다.</div>
+
+<h3>1. 서론: 기업 LMS와 "성과 지향" 추천</h3>
+<p>기업 학습 관리 시스템(LMS)이 빠르게 보급되면서, 많은 회사가 직원 경력 개발을 위한 사내 교육·강의 플랫폼을 운영합니다. 직원은 강의를 통해 지식과 기술을 쌓을 기회를 얻습니다. 이 맥락에서 저자들이 던지는 질문은 "어떤 강의를, 어떤 순서로 들으면 그 직원의 업무 성과가 좋아질까?"입니다.</p>
+<p>일반 MOOC 추천과의 결정적 차이는 <b>목표 변수</b>입니다. 소비자용 추천은 클릭·완강률 같은 참여 지표를 최적화하지만, 기업 입장에서는 교육의 효과, 즉 성과 향상이 목적입니다. 저자들은 "직원의 학습 선호가 경력 개발에 맞지 않을 수 있고, 따라서 선호를 맞힌다고 성과가 오르지는 않는다"고 지적합니다. 추천시스템 엔지니어 관점에서는 "engagement 대신 downstream outcome을 최적화하라"는 익숙한 논쟁의 HR 버전입니다.</p>
+
+<h3>2. 기존 연구의 한계</h3>
+<p>초록이 꼽는 과제는 세 가지로 정리됩니다.</p>
+<p><b>(a) 선호 ≠ 성과.</b> 협업 필터링·순차 추천 기반 강의 추천은 과거 클릭을 학습하므로, 인기 강의나 쉬운 강의로 쏠리기 쉽습니다.</p>
+<p><b>(b) 강의 간 상관과 순서 효과.</b> "파이썬 기초 → 데이터 분석 → 머신러닝"처럼 선수 관계가 있고, 어떤 강의들은 함께 들어야 시너지가 납니다. 강의를 하나씩 독립적으로 점수 매기는 방식은 이를 표현하지 못합니다.</p>
+<p><b>(c) 합리성 보장.</b> 생성 모델이 만든 계획이 중복되거나, 순서가 뒤집히거나, 직무와 무관한 강의를 섞으면 실무에서 쓸 수 없습니다. 출력의 "그럴듯함"을 별도로 통제할 장치가 필요합니다.</p>
+
+<h3>3. 문제 정의</h3>
+<p>해설자의 정식화로 쓰면, 직원 \(e\)는 업무 프로필 \(\mathbf{x}_e\)(직무, 부서, 직급, 근속 등)와 과거 학습 기록 \(H_e = (c_1, \dots, c_m)\)를 가집니다. 학습 계획은 길이 \(L\)의 강의 시퀀스 \(P = (p_1, \dots, p_L)\)이고, 목표는 다음을 만족하는 \(P\)를 생성하는 것입니다.</p>
+\[ P^* = \arg\max_{P} \ \Big[\, \mathrm{Perf}(\mathbf{x}_e, H_e \oplus P) \,\Big] \quad \text{s.t. } P \text{ 가 합리적인 계획} \]
+<p>\(\mathrm{Perf}\)는 직원 프로필과 (기존 이력 \(H_e\) 뒤에 계획 \(P\)를 이어 붙인, \(\oplus\)) 학습 기록이 주어졌을 때의 업무 성과, "합리적"은 실제 관측된 계획 분포와 닮았다는 뜻입니다. 정답 계획이 데이터에 없기 때문에 이 문제는 지도학습이 아니라 <b>보상 최적화</b> 문제가 됩니다.</p>
+
+<h3>4. 성과 예측기 (Performance Predictor)</h3>
+<p>초록에 따르면 성과 예측기는 직원의 업무 프로필과 학습 이력을 받아 업무 성과를 예측하도록 학습됩니다. 실제 성과 평가 기록(예: 분기 평가 등급)을 레이블로 쓰는 지도학습입니다. 구조는 Transformer 기반으로, 학습 이력 시퀀스를 인코딩하고 프로필 정보와 결합해 성과 점수를 출력합니다.</p>
+\[ \hat{y}_e = f_{\phi}\big(\mathbf{x}_e,\ \mathrm{Enc}(c_1,\dots,c_m)\big), \qquad \mathcal{L}_{\text{pred}} = \ell(\hat{y}_e, y_e) \]
+<p>\(f_\phi\)는 파라미터 \(\phi\)의 예측 헤드, \(\mathrm{Enc}\)는 Transformer 인코더, \(y_e\)는 실제 성과, \(\ell\)은 회귀 또는 분류 손실입니다. 성과 등급이 이산값인지 연속값인지, 손실이 무엇인지는 논문 참조입니다. 이 모듈은 이후 생성기 학습에서 <b>"이 계획을 따르면 성과가 얼마나 될까"</b>를 가상으로 평가하는 시뮬레이터 역할을 합니다.</p>
+
+<h3>5. 합리성 판별기 (Rationality Discriminator)</h3>
+<p>판별기는 성과 예측기와 <b>같은 Transformer 아키텍처</b>를 쓰지만 파라미터는 완전히 별개이고 기능도 다릅니다. 입력 계획이 실제 데이터에서 온 것인지, 생성기가 만든 것인지를 구분합니다.</p>
+\[ \mathcal{L}_{D} = -\,\mathbb{E}_{P \sim \text{real}}\big[\log D_\psi(P)\big] - \mathbb{E}_{P \sim G_\theta}\big[\log\big(1 - D_\psi(P)\big)\big] \]
+<p>\(D_\psi(P)\in[0,1]\)는 계획 \(P\)가 "진짜·합리적"일 확률, \(G_\theta\)는 생성기입니다. 생성기가 판별기를 속이려 할수록 실제 직원들이 따르는 학습 경로와 비슷한 패턴(순서, 조합)을 배우게 됩니다. 성과만 쫓다가 비현실적인 계획을 내는 것을 막는 <b>정칙화 장치</b>로 이해하면 됩니다.</p>
+
+<h3>6. 학습 계획 생성기 (Generator)</h3>
+<p>생성기는 gated Transformer와 cross-attention으로 계획을 자기회귀적으로 한 강의씩 생성합니다. 해설자의 해석으로는, 디코더가 지금까지 생성한 강의들 \(p_{&lt;t}\)에 self-attention을 걸어 강의 간 상관·순서를 반영하고, cross-attention으로 직원 정보(프로필·과거 이력 인코딩)를 참조해 개인화합니다. "gated"는 게이트 메커니즘으로 정보 흐름을 조절해 RL처럼 불안정한 학습에서 Transformer를 안정화하는 장치(예: GTrXL 계열)로 보입니다. 정확한 게이트 형태는 논문 참조입니다.</p>
+\[ \pi_\theta(p_t \mid p_{&lt;t}, e) = \mathrm{softmax}\big(\mathbf{W}\,\mathbf{h}_t\big), \quad \mathbf{h}_t = \mathrm{GatedDec}\big(p_{&lt;t};\ \mathrm{CrossAttn}(\cdot, \mathbf{M}_e)\big) \]
+<p>\(\pi_\theta\)는 생성 정책, \(\mathbf{h}_t\)는 \(t\)번째 위치의 은닉 상태, \(\mathbf{W}\)는 강의 어휘에 대한 출력 행렬, \(\mathbf{M}_e\)는 직원 \(e\)의 인코딩 메모리입니다. 이미 넣은 강의를 마스킹해 중복을 막는 등의 디코딩 제약 여부는 논문 참조입니다.</p>
+
+<h3>7. 보상 설계와 SCST 기반 학습</h3>
+<p>초록의 핵심 문장은 "성과 예측기와 합리성 판별기 출력의 가중합을 보상으로 계산한다"입니다.</p>
+\[ R(P) = \lambda\, \hat{y}_e(P) + (1-\lambda)\, D_\psi(P) \]
+<p>\(\lambda\)는 성과와 합리성 사이의 균형 가중치입니다(실제 가중 방식과 값은 논문 참조). \(\lambda\)가 크면 성과 예측치만 쫓아 예측기의 허점을 파고들 수 있고, 작으면 그냥 "평범한 실제 계획"을 흉내 내는 데 그칩니다.</p>
+<p>이 보상은 이산 시퀀스 전체에 대해 정의되므로 미분 불가능합니다. 그래서 정책경사(REINFORCE)를 쓰고, 분산을 줄이기 위해 <b>SCST(Self-Critical Sequence Training)</b>를 적용합니다. SCST는 이미지 캡셔닝에서 나온 기법으로, 별도의 가치망(critic) 없이 <b>모델 자신의 greedy 디코딩 결과의 보상</b>을 베이스라인으로 씁니다.</p>
+\[ \nabla_\theta J(\theta) \approx \big(R(P^{s}) - R(\hat{P})\big)\, \nabla_\theta \sum_{t=1}^{L} \log \pi_\theta(p^{s}_t \mid p^{s}_{&lt;t}, e) \]
+<p>\(P^{s}\)는 정책에서 샘플링한 계획, \(\hat{P}\)는 greedy(매 단계 최고 확률) 디코딩 계획입니다. 샘플이 greedy보다 나으면 그 샘플의 확률을 높이고, 못하면 낮춥니다. 테스트 시 greedy 디코딩을 쓰므로 "테스트 시점 행동보다 나은 행동을 강화한다"는 직관이 명확하고, 학습·추론 간 불일치(exposure bias)도 줄어듭니다.</p>
+<p>전체 학습은 <b>GAN 패러다임</b>을 따릅니다. 성과 예측기는 실제 데이터로 미리 학습해 고정하고, 생성기와 판별기를 번갈아 갱신하는 구조로 읽힙니다(SeqGAN과 유사). 생성기를 MLE로 사전학습하는지, 업데이트 비율은 어떤지 등 세부 일정은 논문 참조입니다.</p>
+
+<h3>8. 실험</h3>
+<p><b>데이터.</b> 초록은 "실제 기업 데이터(real-world data)"로 실험했다고만 밝힙니다. 직원 프로필, 사내 강의 수강 기록, 업무 성과 기록이 결합된 데이터로 보이며, 규모·기간·전처리는 논문 참조입니다.</p>
+<p><b>베이스라인.</b> "state-of-the-art baseline methods"와 비교했다고 합니다. 일반적으로 이런 설정에서는 인기도·협업 필터링, 순차 추천 모델(GRU4Rec, SASRec 류), 강의·학습 경로 추천 모델, RL 기반 추천 등이 후보가 되지만, 실제 목록은 논문 참조입니다.</p>
+<p><b>평가 방식.</b> 정답 계획이 없으므로 평가가 까다롭습니다. 생성된 계획을 학습된 성과 예측기로 채점하는 방식, 실제 수강 기록과의 일치도, 합리성 지표 등을 조합했을 가능성이 높습니다. 다만 "자기 보상 모델로 자기를 채점"하면 GLAD에 유리하게 편향될 수 있으므로, 평가용 예측기를 별도로 학습했는지가 핵심 확인 포인트입니다. 구체 지표·수치는 논문 참조입니다.</p>
+<p><b>결과와 발견.</b> 초록은 GLAD가 베이스라인보다 효과적임을 "명확히" 검증했고, 인재 관리에 관한 흥미로운 발견을 드러냈다고 밝힙니다(예를 들어 어떤 유형의 강의·순서가 성과와 연관되는지 등의 분석으로 추정되나, 실제 내용은 논문 참조). 모듈별 기여(판별기 제거, SCST 대신 일반 REINFORCE, gated 구조 제거 등) 분석이 있었을 가능성이 높지만 확인하지 못했습니다.</p>
+
+<h3>9. 결론과 실무적 함의</h3>
+<p>GLAD는 "추천 = 다음 아이템 예측"이라는 틀을 벗어나, <b>결과(outcome) 지향 보상으로 시퀀스 전체를 생성</b>하는 설계를 보여 줍니다. 구조적으로는 "보상 모델(예측기) + 현실성 제약(판별기) + 정책(생성기)"인데, 이는 오늘날 생성형 추천에서 보상 모델로 정책을 정렬하는 흐름(RLHF/DPO 류)과도 맞닿아 있습니다. 반면 보상 모델의 인과 타당성, 오프라인 평가의 순환성, 성과 평가 데이터의 민감성·공정성은 실서비스 전에 반드시 따져야 할 지점입니다.</p>
+
+<h2>용어·배경 정리</h2>
+<p><b>LMS (Learning Management System).</b> 기업·학교가 강의 콘텐츠, 수강 기록, 평가를 관리하는 플랫폼입니다. 추천 관점에서는 사용자=직원, 아이템=강의, 피드백=수강·완강 기록입니다.</p>
+<p><b>학습 계획(Learning Plan).</b> 학습 순서대로 배열된 강의들의 집합입니다. 집합이 아닌 시퀀스라서 순서와 조합 효과가 중요합니다.</p>
+<p><b>REINFORCE / 정책경사.</b> 보상의 기댓값을 정책 파라미터로 미분할 때 \(\nabla \log \pi\)에 보상을 곱해 추정하는 방법입니다. 미분 불가능한 이산 출력에 쓸 수 있지만 분산이 커서 베이스라인이 필요합니다.</p>
+<p><b>SCST (Self-Critical Sequence Training).</b> Rennie 등(2017)이 이미지 캡셔닝에서 제안한 정책경사 변형으로, greedy 디코딩 결과의 보상을 베이스라인으로 씁니다. critic 학습이 필요 없고 학습·추론 행동이 일치합니다.</p>
+<p><b>SeqGAN.</b> 이산 시퀀스 생성에 GAN을 적용하기 위해 판별기 출력을 보상으로 보고 정책경사로 생성기를 학습한 방법입니다. GLAD의 판별기 활용이 이 계보입니다.</p>
+<p><b>Cross-attention.</b> 쿼리는 디코더 상태에서, 키·값은 다른 소스(여기서는 직원 인코딩)에서 가져오는 어텐션입니다. 생성 과정에 조건 정보를 주입하는 표준 방법입니다.</p>
+<p><b>Gated Transformer.</b> 잔차 연결 자리에 GRU 같은 게이트를 넣어 정보 흐름을 조절하는 Transformer 변형(GTrXL 등)입니다. RL 학습에서 Transformer의 불안정성을 완화하는 데 쓰입니다.</p>
+<p><b>Reward hacking.</b> 학습된 보상 모델의 오류를 정책이 착취해 보상 점수는 높지만 실제 목표에는 나쁜 출력을 만드는 현상입니다. GLAD에서 판별기 항이 이를 일부 완화합니다.</p>
+<p><b>Exposure bias.</b> teacher forcing으로 학습한 자기회귀 모델이 추론 시 자신의 (틀릴 수 있는) 출력에 노출되며 오류가 누적되는 문제입니다. 시퀀스 단위 RL 학습이 완화책 중 하나입니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li><b>[사실]</b> GLAD가 기존 강의 추천과 다르게 최적화하려는 최종 목표는? (a) 클릭률 (b) 완강률 (c) 직원의 업무 성과 (d) 강의 다양성
+<details><summary>정답 보기</summary>(c). 저자들은 학습 선호를 맞히는 것이 경력 개발과 성과 향상으로 이어지지 않을 수 있다고 보고, 업무 성과 향상을 목표로 학습 계획을 생성합니다.</details></li>
+<li><b>[사실]</b> 성과 예측기와 합리성 판별기의 관계로 옳은 것은?
+<details><summary>정답 보기</summary>둘 다 같은 Transformer 기반 아키텍처를 쓰지만, 파라미터는 완전히 별개이고 기능도 다릅니다. 예측기는 프로필·학습 이력으로 성과를 예측하고, 판별기는 생성된 계획의 합리성(실제 계획다움)을 평가합니다.</details></li>
+<li><b>[사실]</b> 생성기 학습에 쓰인 강화학습 방법과 전체 학습 패러다임은?
+<details><summary>정답 보기</summary>SCST(Self-Critical Sequence Training) 기반 정책경사를 쓰고, 판별기와 번갈아 학습하는 GAN 패러다임을 따릅니다. 보상은 예측기와 판별기 출력의 가중합입니다.</details></li>
+<li><b>[원리]</b> 이 문제를 지도학습(정답 계획 맞히기)이 아니라 보상 최적화로 푸는 이유는?
+<details><summary>정답 보기</summary>데이터에는 "성과를 최대화하는 최적 계획"이라는 레이블이 없습니다. 관측된 수강 기록은 선호를 반영할 뿐입니다. 따라서 성과를 예측하는 모델을 대리 보상으로 두고, 그 보상을 높이는 계획을 탐색·학습해야 합니다.</details></li>
+<li><b>[원리]</b> SCST에서 greedy 디코딩 결과의 보상을 베이스라인으로 쓰면 어떤 이점이 있나요?
+<details><summary>정답 보기</summary>별도의 가치망 없이 정책경사의 분산을 줄일 수 있고, 테스트 때 실제로 쓰는 greedy 출력보다 나은 샘플만 강화되므로 학습 목표와 추론 행동이 일치합니다.</details></li>
+<li><b>[원리]</b> 보상에서 판별기 항을 빼고 성과 예측치만 쓰면 어떤 문제가 생길 수 있나요?
+<details><summary>정답 보기</summary>생성기가 성과 예측기의 허점을 착취(reward hacking)해, 예측 점수는 높지만 중복·비현실적 순서·직무 무관 강의가 섞인 계획을 만들 수 있습니다. 판별기는 실제 계획 분포에 가깝도록 묶어 두는 정칙화 역할을 합니다.</details></li>
+<li><b>[결과 해석]</b> 생성된 계획을 학습에 쓴 것과 같은 성과 예측기로 평가해 GLAD가 1위를 했다면, 이 결과를 어떻게 해석해야 하나요?
+<details><summary>정답 보기</summary>GLAD는 바로 그 예측기를 최대화하도록 학습되었으므로 유리한 순환 평가입니다. 별도로 학습한 평가용 예측기, 실제 기록과의 일치도, 사람 평가나 온라인 실험 등 독립적 근거가 함께 있어야 설득력이 있습니다(원문이 어떻게 처리했는지는 논문 참조).</details></li>
+<li><b>[결과 해석]</b> 초록이 "인재 관리에 관한 흥미로운 발견"을 언급합니다. 이런 발견을 인과적 결론으로 받아들이기 전에 확인할 점은?
+<details><summary>정답 보기</summary>관측 데이터 기반이므로 선택 편향(우수한 직원이 특정 강의를 더 듣는 현상)과 교란 요인(직무·직급)을 통제했는지, 성과 평가 자체의 편향이 없는지를 확인해야 합니다. 예측기가 학습한 것은 상관이지 인과가 아닐 수 있습니다.</details></li>
+<li><b>[비판]</b> 보상 가중치 \(\lambda\)를 조정하면 어떤 트레이드오프가 생기고, 실무에서는 어떻게 정하겠습니까?
+<details><summary>정답 보기</summary>\(\lambda\)가 클수록 성과 지향적이지만 비현실적 계획 위험이 커지고, 작을수록 안전하지만 기존 패턴 모방에 그칩니다. 실무에서는 오프라인에서 두 지표의 파레토 곡선을 보고 후보를 고른 뒤, 소규모 파일럿·A/B로 수강률과 장기 성과를 함께 확인하는 방식이 합리적입니다.</details></li>
+<li><b>[적용]</b> GLAD의 "예측기 + 판별기 + 생성기" 구조를 일반 커머스·콘텐츠 추천에 옮긴다면 어떤 문제에 쓸 수 있을까요?
+<details><summary>정답 보기</summary>예: 장기 리텐션을 예측하는 모델을 보상으로, 실제 세션과 닮았는지를 판별기로 두고 피드·재생목록·홈 화면 슬롯 시퀀스를 생성하는 문제. 단기 클릭이 아닌 장기 가치를 최적화하면서 비현실적 리스트를 막는 데 같은 설계가 쓰입니다. 보상 모델의 오프라인 편향과 온라인 검증 필요성도 그대로 따라옵니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#21</b> Modeling Two-Way Selection Preference for Person-Job Fit — 같은 인재 관리(HR) 도메인 추천, 직원·구직자 데이터를 다루는 관점 비교.</li>
+<li><b>#59</b> Multi-Preview Recommendation via Reinforcement Learning — 추천 리스트 생성을 RL로 최적화하는 다른 사례.</li>
+<li><b>#66</b> Generative Spatiotemporal Intent Sequence Recommendation via Implicit Reasoning in Amap — 아이템 하나가 아닌 "시퀀스 전체"를 생성하는 생성형 추천.</li>
+<li><b>#75</b> Transformers4Rec: Bridging the Gap between NLP and Sequential / Session-Based Recommendation — 같은 토픽(순차·Transformer)의 기반 프레임워크.</li>
+<li><b>#94</b> Integrating Offline Reinforcement Learning with Transformers for Sequential Recommendation — Transformer 순차 모델과 RL을 결합하는 후속 흐름(예정).</li>
+</ul>
+
+</main>
+</body>
+</html>
