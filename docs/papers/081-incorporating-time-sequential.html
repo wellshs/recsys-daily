@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incorporating Time in Sequential Recommendation Models</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-18</span></div>
+<h1>Incorporating Time in Sequential Recommendation Models</h1>
+<p class="meta">Mostafa Rahmani, James Caverlee, Fei Wang (Amazon) · RecSys 2023 Short Papers 트랙 (pp. 784–790)</p>
+<div class="chips"><span>2023</span><span>Amazon</span><span>Short Papers</span><span>시퀀셜 추천</span><span>시간 인코딩</span><span>BERT4Rec</span><span>Random Fourier Features</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3604915.3608830">10.1145/3604915.3608830</a> · arXiv: 없음(확인 시점 기준) · PDF: <a href="https://dl.acm.org/doi/pdf/10.1145/3604915.3608830">ACM DL</a> (공개 사본: <a href="https://ml-brand.github.io/RecSysChannel/assets/media/12_3604915.3608830.pdf">RecSysChannel</a>) · 수상: 없음 · 읽기 약 12분</p>
+
+<h2>3분 요약</h2>
+<p><b>핵심 주장.</b> 시퀀셜 추천 모델에 "언제" 상호작용했는지를 알려주면 성능이 크게 오르며, 이때 타임스탬프를 하나의 숫자(기준 시점으로부터 경과 시간)로 넣기보다 <b>연·월·주·요일·시각</b> 같은 여러 성분으로 쪼개 넣는 편이 훨씬 낫다는 주장입니다.</p>
+<p><b>풀려는 문제.</b> SASRec·BERT4Rec 같은 모델은 아이템 순서만 보고 실제 시각은 버립니다. 그러면 "토요일 밤 vs 일요일 아침" 같은 맥락이나 "필터는 6개월마다 산다" 같은 주기를 배울 수 없습니다. 시간을 쓰는 소수 연구도 시간을 1차원 값으로만 다뤄, 일·주 단위 주기성을 모델이 스스로 찾아내야 합니다.</p>
+<p><b>핵심 아이디어.</b> 타임스탬프를 5차원 벡터(연, 월, 주차, 요일, 시)로 분해한 뒤 이를 임베딩으로 바꾸는 <b>타임스탬프 인코더</b>를 두 가지 제안합니다. (1) Random Fourier Features 구조를 빌린 <b>투영 기반</b>: 내적이 시간 차이의 커널처럼 동작하도록 설계. (2) 성분별 룩업 테이블을 이어 붙이는 <b>임베딩 기반</b>. 출력은 아이템 임베딩에 더해지고, 특히 BERT4Rec의 [MASK] 위치에 <b>질의 시각(query time)</b>을 넣어 "지금 이 시각에 맞는" 추천을 하게 합니다.</p>
+<p><b>주요 결과.</b> BERT4Rec 기준 ML-20M에서 투영 기반이 N@10 0.163→0.18(+10.33%), Beauty에서 +6.45%였고, 1차원 방식은 각각 +3.14%, +2.12%에 그쳤습니다. 아마존 사내 데이터(PIR-1)에서는 N@1 +34%, N@10 약 +20%까지 올랐습니다. 질의 시각과 과거 상호작용 시각은 각각 따로 넣어도 효과가 있고, 둘을 함께 넣을 때 가장 좋았습니다.</p>
+<p><b>한계와 남는 질문.</b> 시간 정보를 쓰는 다른 최신 방법(TiSASRec 등)과의 직접 비교는 1차원 cos 인코딩 하나로 대체되어 있고, 통계적 유의성이나 반복 실험 분산은 보고되지 않습니다. 공개 데이터는 시간대를 US/Central로 가정해 현지 시각을 근사했습니다. 질의 시각을 쓰면 사용자 벡터 사전 계산이 어려워지는 서빙 문제도 남습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론: 순서만 보는 모델이 놓치는 것</h3>
+<p>저자들은 기존 시퀀셜 추천의 가정을 두 갈래로 나눕니다. 첫째는 \(A \to B \to C\)처럼 순서만 쓰고 시각은 무시하는 다수의 모델(GRU4Rec, SASRec, BERT4Rec). 둘째는 시간을 쓰긴 하지만 기준 시점 \(t_0\)로부터의 경과량을 초·시간·일 단위로 양자화한 <b>1차원 값</b>으로 다루는 소수의 모델입니다.</p>
+<p>첫째 가정의 문제는 시간 의존 패턴을 못 본다는 것입니다. 같은 사용자도 토요일 밤과 일요일 아침의 영화 취향이 다르고, 공기청정기를 산 사람은 순서와 무관하게 몇 달 뒤 필터를 삽니다. 둘째 가정의 문제는 "아침엔 짧은 뉴스, 저녁엔 긴 콘텐츠" 같은 하루 주기나 주간 주기를 1차원 값에서 모델이 직접 복원해야 한다는 점입니다.</p>
+<p>흥미로운 관점 하나가 더 있습니다. 시각 정보가 있으면 <b>상호작용을 설명</b>할 수 있다는 것입니다. 인기 신작이 특정 시점에 공개되면 많은 사용자가 맥락과 무관하게 그 영화를 봅니다. 시각을 모르는 모델에게 이 상호작용들은 "엉뚱한 아이템과 함께 본" 노이즈 라벨처럼 보여 학습을 방해할 수 있습니다. 시각을 알면 "이 시기에 인기였다"로 설명됩니다.</p>
+<p>그래서 논문은 네 가지 시간 정보를 활용 대상으로 정합니다: (i) 현재 질의 시각, (ii) 과거 상호작용 시각, (iii) 과거 상호작용 간 시간 차, (iv) 현재 시각과 과거 상호작용 간 시간 차. (iii)과 (iv)는 별도 입력이 아니라, 아래 투영 기반 인코더의 내적 구조를 통해 간접적으로 표현되도록 설계됩니다.</p>
+
+<h3>2. 관련 연구</h3>
+<p>GRU4Rec 계열 RNN에서 SASRec(단방향 Transformer), BERT4Rec(마스크 예측 양방향 학습)으로 이어지는 흐름을 짚고, 저자들은 BERT4Rec을 기본 모델로 택합니다. 시간을 다룬 연구로는 어텐션 행렬을 상호작용 간 시간 차의 함수로 만드는 방식(TiSASRec 계열)과, 연속 시간 표현을 cos 함수로 만드는 방식(Time2Vec과 동등한 기법, TGSRec 등)을 언급합니다. 저자들은 이들을 모두 <b>1차원 방식</b>으로 묶고, 실험에서는 Time2Vec 형태의 cos 인코딩을 대표 비교 대상으로 씁니다.</p>
+
+<h3>3. 다차원 시간 표현</h3>
+<p><b>기본 가정.</b> 중요한 시간 패턴은 시각(hour-of-day), 요일, 주차(week-of-month), 월 같은 요인에 귀속된다는 가정입니다. 공포영화는 늦은 밤에, 전기히터 수요는 12월에 몰리는 식입니다.</p>
+<p><b>표기.</b> 정확한 타임스탬프를 \(\tau\), 1차원 시간을 \(t\), 분해된 다차원 시간 벡터를 \(\mathbf{t}\in\mathbb{R}^d\)로 씁니다. 각 성분은 다음처럼 정규화됩니다.</p>
+\[ \mathbf{t}(i) \leftarrow \frac{\mathbf{t}(i) - \zeta_{\min}}{\zeta_{\max}} + 1 \]
+<p>여기서 \(\zeta_{\min}, \zeta_{\max}\)는 해당 성분이 가질 수 있는 최솟값·최댓값입니다(요일이면 1과 7). 서로 범위가 다른 성분(시각은 0~23, 월은 1~12)의 스케일을 맞추는 역할입니다.</p>
+<p><b>모델 구조.</b> 입력은 두 줄입니다. 하나는 과거 아이템 시퀀스 끝에 [MASK] 토큰을 붙인 것, 다른 하나는 각 아이템의 타임스탬프 끝에 <b>질의 시각</b>을 붙인 것입니다. 타임스탬프 인코더 출력 \(\phi(\mathbf{t}_i)\)는 아이템 임베딩과 같은 차원 \(d'\)이고, 둘을 더해 Transformer에 넣습니다. 학습 시에는 마스킹된 토큰의 실제 타임스탬프가 그 토큰의 "질의 시각" 역할을 합니다. BERT4Rec을 고른 이유도 바로 이 [MASK] 토큰 덕분에 질의 시각을 자연스럽게 넣을 자리가 있기 때문입니다.</p>
+
+<h3>3.2 투영 기반 인코더 (Random Fourier Features)</h3>
+<p>시간이 모델에 주는 정보는 "언제 일어났나"와 "서로 얼마나 떨어져 있나" 두 가지입니다. Transformer의 어텐션은 내적으로 토큰을 비교하므로, 저자들은 두 시간 표현의 <b>내적이 시간 차이의 함수</b>가 되기를 원합니다.</p>
+\[ \phi(\mathbf{t}_1)^\top \phi(\mathbf{t}_2) \approx \kappa(\mathbf{t}_1 - \mathbf{t}_2) \]
+<p>\(\kappa\)는 양정치(positive definite)이며 이동 불변(shift-invariant)인 커널입니다. 즉 두 시각의 절대 위치가 아니라 차이에만 의존하는 유사도입니다. Rahimi & Recht의 Random Fourier Features는 이런 커널을 근사하는 방법을 줍니다: 커널의 푸리에 변환 \(\Omega\)에서 방향 \(\mathbf{w}_i\)를, \([0, 2\pi]\) 균등분포에서 위상 \(b_i\)를 뽑아</p>
+\[ \phi(\mathbf{t}) = \big[\cos(\mathbf{w}_1^\top \mathbf{t} + b_1), \dots, \cos(\mathbf{w}_{d'}^\top \mathbf{t} + b_{d'})\big] \]
+<p>로 정의하면(정규화 상수 생략), 차원 \(d'\)이 충분히 클 때 내적이 커널을 균일하게 근사한다는 확률적 보장(Theorem 1)이 성립합니다. 보장은 오차 \(\epsilon\)이 넘을 확률이 \(\exp(-d'\epsilon^2/(4(d+2)))\) 꼴로 줄어든다는 형태이며, 입력 공간의 지름과 커널 푸리에 변환의 2차 모멘트 \(\sigma_\Omega^2\)가 상수에 들어갑니다.</p>
+<p>실무적 변형이 핵심입니다. 어떤 커널이 최적인지 모르고 그 푸리에 변환을 구하기도 어려우므로, <b>\(\mathbf{w}_i, b_i\)를 학습 파라미터로</b> 둡니다. 즉 cos 구조(커널 근사의 형태)는 고정하되 방향은 데이터에 맞게 학습합니다. 1차원 Time2Vec과의 차이는 입력이 스칼라 \(t\)가 아니라 5차원 \(\mathbf{t}\)라는 점, 그래서 각 cos 특징이 "시각과 요일의 조합" 같은 다성분 주기를 표현할 수 있다는 점입니다.</p>
+
+<h3>3.3 임베딩 기반 인코더</h3>
+<p>분해된 각 성분은 이산값이므로 원-핫 벡터 \(\mathbf{e}_i \in \mathbb{R}^{m_i}\)로 쓸 수 있습니다(\(m_i\)는 성분 \(i\)의 가능한 값 개수, 요일이면 7). 성분마다 학습 가능한 임베딩 행렬 \(\psi_i \in \mathbb{R}^{m_i \times r_i}\)를 두고 결과를 이어 붙입니다.</p>
+\[ \phi(\mathbf{t}) = \big[\mathbf{e}_1^\top\psi_1,\ \mathbf{e}_2^\top\psi_2,\ \dots,\ \mathbf{e}_d^\top\psi_d\big]^\top \in \mathbb{R}^{d'} \]
+<p>각 성분의 임베딩 폭은 값 개수에 비례하게 \(r_i = d'\, m_i / \sum_j m_j\)로 정합니다. 값이 많은 성분(시각 24개)에 더 많은 차원을 배분하는 셈입니다.</p>
+<p><b>Remark 1(두 방법의 관계).</b> 이론적으로 임베딩 방식은 표현력이 더 커서 투영 방식이 만드는 매핑을 흉내 낼 수 있으므로 최소한 같은 성능을 낼 수 있습니다. 하지만 투영 방식은 커널 근사라는 <b>구조적 사전 지식</b>을 강제하므로 데이터가 적을 때 더 잘 수렴할 수 있습니다. 저자들은 실험에서 작은 데이터에선 투영 방식이 대체로 앞선다고 보고합니다.</p>
+
+<h3>4. 실험 설정</h3>
+<p><b>데이터.</b> (1) MovieLens-20M: 필터링 후 아이템 18,166개, 사용자 138,475명, 약 1,970만 상호작용. (2) Amazon Beauty: 아이템 66,201개, 사용자 266,212명, 약 90만 상호작용. (3) 아마존의 두 국가 마켓플레이스 사내 데이터 PIR-1, PIR-2: 사용자별 최근 100개 상호작용, 60만 명 중 50만/5만/5만으로 학습·검증·테스트 분할.</p>
+<p>공개 데이터의 Unix 타임스탬프에는 현지 시간대가 없어, 저자들은 모든 사용자를 US/Central로 가정했습니다(하루 미만 오차 가능). PIR은 실제 현지 시각을 씁니다. 시각·요일 성분이 핵심인 방법이라, 공개 데이터에선 이 근사가 효과를 깎았을 수 있다는 점을 염두에 둘 만합니다.</p>
+<p><b>평가.</b> 샘플링된 100개 음성 대신 <b>전체 아이템 랭킹</b>으로 평가합니다(샘플링 평가가 전체 랭킹과 불일치한다는 Dallmann 등의 비판을 반영). 공개 데이터는 Leave-One-Out(마지막 상호작용을 테스트, 검증은 2,048명의 끝에서 두 번째), PIR은 사용자 단위 분할. 지표는 NDCG@k, Recall@k(k=1,10,20). 정답이 하나뿐이라 N@1과 R@1은 같은 값이 됩니다.</p>
+<p><b>비교 방법.</b> 시간 없음(=BERT4Rec), 1차원(정규화한 스칼라 \(t\)에 학습 가능한 \(\cos(g_i t + b_i)\), Time2Vec 계열과 동등), 투영 기반(5차원), 임베딩 기반(5차원). 임베딩 차원은 공개 데이터 256, PIR 512, Transformer 2층·4헤드, 마스킹 확률 0.15, 드롭아웃 0.1, Adam.</p>
+
+<h3>4.2 결과: BERT4Rec</h3>
+<table>
+<tr><th>데이터·방법</th><th>N@1</th><th>N@10</th><th>R@10</th></tr>
+<tr><td>ML-20M 시간 없음</td><td>0.076</td><td>0.163</td><td>0.274</td></tr>
+<tr><td>ML-20M 투영 기반</td><td>0.086</td><td>0.18</td><td>0.301</td></tr>
+<tr><td>ML-20M 개선: 1차원 / 임베딩 / 투영</td><td>0.99 / 2.95 / 12.21%</td><td>3.14 / 4.83 / 10.33%</td><td>0.98 / 5.71 / 9.75%</td></tr>
+<tr><td>Beauty 개선: 1차원 / 임베딩 / 투영</td><td>3.98 / 8.28 / 15.13%</td><td>2.12 / 0.23 / 6.45%</td><td>2.38 / −3.35 / 3.92%</td></tr>
+<tr><td>PIR-1 개선: 1차원 / 임베딩 / 투영</td><td>13.40 / 34.40 / 34.02%</td><td>8.00 / 20.56 / 20%</td><td>4.65 / 11.03 / 10.66%</td></tr>
+<tr><td>PIR-2 개선: 1차원 / 임베딩 / 투영</td><td>7.63 / 17.31 / 14.73%</td><td>6.12 / 16.61 / 15.60%</td><td>4.48 / 16.03 / 15.92%</td></tr>
+</table>
+<p>세 가지가 읽힙니다. 첫째, 모든 데이터셋에서 다차원 방식이 1차원 방식보다 큰 개선을 냈습니다. 둘째, 큰 PIR 데이터에선 투영과 임베딩이 비슷했지만, 작은 공개 데이터에선 투영이 확실히 앞섰고 Beauty의 임베딩 방식은 R@10·R@20에서 오히려 기준선보다 떨어졌습니다. Remark 1의 "구조적 사전 지식이 데이터 부족을 보완한다"는 가설과 맞는 그림입니다. 셋째, PIR에서의 개선 폭이 유독 큰데, 저자들은 시간을 넣으면 모델이 아이템-아이템 관계뿐 아니라 <b>아이템-시간 관계</b>, 즉 시점별 인기 변화를 추적할 수 있기 때문이라고 해석합니다. 실제 현지 시각이 주어진다는 점도 영향을 줬을 것입니다.</p>
+
+<h3>4.2 결과: SASRec으로 확장</h3>
+<p>SASRec에는 [MASK] 토큰이 없어 질의 시각을 넣을 자리가 없습니다. 저자들은 두 가지 해법을 제시합니다. (a) 시간 인코더를 두 개 두고, \(i\)번째 입력을 \(\phi_1(\mathbf{t}_i) + \phi_2(\mathbf{t}_{i+1}) + \mathbf{e}(x_i) + \mathbf{c}_i\)로 만듭니다. \(\mathbf{e}(x_i)\)는 아이템 임베딩, \(\mathbf{c}_i\)는 위치 임베딩이며, \(\phi_2\)가 "다음 상호작용 시각"을 넣어주므로 마지막 위치에는 질의 시각이 들어갑니다. (b) 학습 샘플 구성을 바꿔, 시퀀스에서 임의 위치를 골라 그 뒤를 잘라내고 그 자리를 [MASK]로 바꿉니다. 자기회귀 학습 성격은 유지하면서 마스크 토큰이 생깁니다.</p>
+<p>SASRec에서도 경향은 같았습니다. PIR-1에서 N@10 개선이 1차원 11.47%, 임베딩 30.42%, 투영 30.50%였고, ML-20M에서는 N@10이 0.144→0.155(투영, +6.94%)였습니다. 저자들은 모든 데이터에서 BERT4Rec이 SASRec보다 일관되게 좋았다고 덧붙입니다.</p>
+
+<h3>4.3 어블레이션: 질의 시각 vs 과거 상호작용 시각</h3>
+<p>PIR-1, BERT4Rec+투영 기반으로 세 시나리오를 비교합니다. 둘 다 넣은 경우(I) N@1 +34.02%, N@10 +20%, R@10 +10.66%. 과거 시각만(II) N@1 +25.31%, N@10 +11.88%, R@10 +5.23%. 질의 시각만(III) N@1 +17.16%, N@10 +9.98%, R@10 +6.12%. 어느 한쪽만으로도 개선이 있지만, 둘을 합쳐야 가장 좋습니다.</p>
+<p><b>서빙 관점의 실용 팁.</b> 사용자 벡터를 미리 계산해 두는 시스템에서 질의 시각을 쓰려면 시각(24개)마다 사용자 표현을 저장하거나 요청 시 모델을 돌려야 합니다. 저자들은 질의 시각에서 <b>시(hour) 성분만 빼는</b> 간단한 해법을 시험했고, 개선 폭의 손실이 2% 이내였다고 보고합니다(예: N@10 개선은 여전히 약 20%, R@10 개선은 11%→10%). 하루 단위 배치로 사용자 벡터를 갱신하는 현업 파이프라인에 바로 적용 가능한 결론입니다.</p>
+
+<h3>5. 결론</h3>
+<p>시간을 1차원 신호가 아니라 다차원 시계열로 보고, 분해된 타임스탬프를 임베딩으로 바꾸는 두 인코더를 제안했습니다. 이 인코더는 추천·예측·랭킹 모델 입력에 더하기만 하면 되는 플러그인 형태이며, 실험은 시간 포함 자체가 성능을 올리고 다차원 방식이 1차원 방식보다 낫다는 것을 보여줍니다.</p>
+
+<h2>용어·배경 정리</h2>
+<p><b>BERT4Rec.</b> BERT의 마스크 언어 모델 학습을 시퀀셜 추천에 옮긴 모델입니다. 시퀀스 일부 아이템을 [MASK]로 가리고 양방향 Transformer로 복원하며, 추론 시엔 시퀀스 끝에 [MASK]를 붙여 다음 아이템을 예측합니다.</p>
+<p><b>SASRec.</b> 단방향(causal) 셀프 어텐션으로 각 위치에서 다음 아이템을 예측하는 모델입니다. 마스크 토큰이 없어 "미래 시점 정보"를 넣을 입력 자리가 기본적으로 없습니다.</p>
+<p><b>질의 시각(query time).</b> 추천을 요청한 바로 그 시각입니다. 같은 이력이라도 아침과 밤에 다른 추천을 하려면 이 값이 모델 입력에 들어가야 합니다.</p>
+<p><b>이동 불변 커널.</b> \(\kappa(\mathbf{x},\mathbf{y}) = \kappa(\mathbf{x}-\mathbf{y})\)처럼 두 점의 차이에만 의존하는 유사도 함수입니다. RBF(가우시안) 커널이 대표적이며, Bochner 정리에 의해 어떤 확률분포의 푸리에 변환으로 표현됩니다.</p>
+<p><b>Random Fourier Features.</b> 이동 불변 커널을 \(\cos(\mathbf{w}^\top\mathbf{x}+b)\) 특징들의 내적으로 근사하는 기법(Rahimi & Recht, 2007)입니다. 원래는 커널 머신을 선형 모델처럼 빠르게 학습시키려는 목적이었습니다.</p>
+<p><b>Time2Vec.</b> 스칼라 시간 \(t\)를 선형 항 하나와 학습 가능한 주파수·위상을 가진 주기 함수(sin/cos)들로 바꾸는 시간 임베딩입니다. 이 논문의 "1차원 방식" 비교 대상과 같은 계열입니다.</p>
+<p><b>Leave-One-Out 평가.</b> 사용자별 마지막 상호작용을 테스트용으로, 그 직전을 검증용으로 떼고 나머지로 학습하는 시퀀셜 추천의 표준 분할입니다.</p>
+<p><b>샘플링 평가 vs 전체 랭킹.</b> 정답 1개 + 무작위 음성 100개만 순위를 매기는 방식은 계산이 싸지만, 전체 아이템 랭킹과 모델 순위가 뒤집힐 수 있다는 비판이 있습니다. 이 논문은 전체 랭킹을 씁니다.</p>
+<p><b>NDCG@k / Recall@k.</b> Recall@k는 정답이 상위 k개 안에 있는지, NDCG@k는 그 순위가 얼마나 위인지까지 반영합니다. 정답이 하나면 k=1에서 둘은 같습니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>[사실·객관식] 이 논문에서 다차원 시간 벡터 \(\mathbf{t}\)를 구성한 성분이 <u>아닌</u> 것은? (a) 연 (b) 요일 (c) 직전 상호작용과의 시간 차 (d) 주차(week-of-month)
+<details><summary>정답 보기</summary>(c). 실험의 \(\mathbf{t}\in\mathbb{R}^5\)는 연, 월, 주차, 요일, 시각입니다. 시간 차는 입력 성분이 아니라 투영 기반 인코더의 내적 구조(커널 근사)를 통해 간접적으로 반영되도록 설계됩니다.</details></li>
+<li>[사실·서술형] 기본 모델로 BERT4Rec을 택한 이유는 무엇인가요?
+<details><summary>정답 보기</summary>SOTA급 성능이기도 하지만, 핵심은 [MASK] 토큰이 있어 그 위치의 타임스탬프 자리에 질의 시각을 자연스럽게 넣을 수 있기 때문입니다.</details></li>
+<li>[사실·객관식] 공개 데이터(ML-20M, Beauty)의 현지 시각은 어떻게 처리했나요? (a) 사용자 IP로 추정 (b) 모두 UTC로 사용 (c) 모두 US/Central 시간대로 가정 (d) 시각 성분을 제외
+<details><summary>정답 보기</summary>(c). Unix 타임스탬프에는 시간대가 없어 US/Central로 가정했고, 하루 미만의 오차가 있을 수 있다고 명시합니다.</details></li>
+<li>[원리·서술형] 투영 기반 인코더가 \(\phi(\mathbf{t}_1)^\top\phi(\mathbf{t}_2)\approx\kappa(\mathbf{t}_1-\mathbf{t}_2)\)를 만족하도록 설계한 것이 Transformer에서 특히 유용한 이유는?
+<details><summary>정답 보기</summary>어텐션은 토큰 간 내적으로 유사도를 계산합니다. 시간 표현의 내적이 시간 차의 함수가 되면, 어텐션이 별도 모듈 없이도 "두 상호작용이 시간상 얼마나 가까운가"를 반영할 수 있습니다.</details></li>
+<li>[원리·서술형] 원래 Random Fourier Features는 \(\mathbf{w}_i\)를 커널의 푸리에 변환에서 샘플링합니다. 이 논문은 이를 어떻게 바꿨고 왜 그랬나요?
+<details><summary>정답 보기</summary>\(\mathbf{w}_i, b_i\)를 학습 파라미터로 두었습니다. 과제에 최적인 커널을 미리 알기 어렵고 그 푸리에 변환 계산도 어렵기 때문에, cos 형태의 구조만 유지하고 방향은 데이터로 학습하게 한 것입니다.</details></li>
+<li>[원리·서술형] 임베딩 기반이 이론상 투영 기반 이상이어야 하는데도 작은 데이터에서 뒤진 이유를 Remark 1에 근거해 설명하세요.
+<details><summary>정답 보기</summary>임베딩 기반은 표현력이 더 커서 투영 기반의 매핑을 포함할 수 있지만, 자유도가 큰 만큼 데이터가 적으면 좋은 매핑으로 수렴하기 어렵습니다. 투영 기반은 커널 근사 구조라는 귀납 편향을 강제해 적은 데이터에서도 안정적으로 수렴합니다.</details></li>
+<li>[결과 해석·서술형] Beauty에서 임베딩 기반의 R@10 개선이 −3.35%로 음수인 반면 N@1은 +8.28%입니다. 이 결과를 어떻게 해석할 수 있을까요?
+<details><summary>정답 보기</summary>상위 1위 적중은 늘었지만 상위 10 안에 정답을 넣는 범위는 오히려 줄었다는 뜻입니다. 데이터가 작고 희소한 Beauty에서 임베딩 방식이 일부 사용자/시점에 과적합해 상위 순위는 날카로워졌지만 전반적 커버리지는 나빠졌을 가능성이 있습니다. 반복 실험 분산이 보고되지 않아 노이즈일 가능성도 배제할 수 없습니다.</details></li>
+<li>[결과 해석·객관식] PIR-1 어블레이션에서 N@10 개선이 큰 순서로 옳은 것은? (a) 질의 시각만 &gt; 과거 시각만 &gt; 둘 다 (b) 둘 다 &gt; 과거 시각만 &gt; 질의 시각만 (c) 둘 다 &gt; 질의 시각만 &gt; 과거 시각만 (d) 과거 시각만 &gt; 둘 다 &gt; 질의 시각만
+<details><summary>정답 보기</summary>(b). 둘 다 20%, 과거 시각만 11.88%, 질의 시각만 9.98%입니다. 단 R@6·R@10에서는 질의 시각만이 과거 시각만보다 약간 높아, 두 정보가 서로 다른 측면을 기여합니다.</details></li>
+<li>[비판·서술형] 이 논문의 비교 실험 설계에서 아쉬운 점 두 가지를 들어 보세요.
+<details><summary>정답 보기</summary>예: (1) TiSASRec처럼 시간 간격을 어텐션에 직접 넣는 기존 방법과의 직접 비교가 없고 Time2Vec 형태 하나로 1차원 방식을 대표했다. (2) 여러 시드 반복·신뢰구간·유의성 검정이 없다. (3) 공개 데이터는 시간대를 가정해 시각 성분에 오차가 있어, 공개/사내 데이터 간 개선 폭 차이를 해석하기 어렵다. (4) 상대 개선률만 보고된 PIR은 절대 수준을 알 수 없다.</details></li>
+<li>[적용·서술형] 하루 1회 배치로 사용자 임베딩을 미리 계산해 ANN 검색에 쓰는 후보 생성 시스템에 이 기법을 넣는다면 어떻게 설계하겠나요?
+<details><summary>정답 보기</summary>논문이 제안한 대로 질의 시각에서 시(hour) 성분을 빼고 날짜 수준(연·월·주차·요일) 질의 시각만 넣어 배치 시점 기준 다음 날의 사용자 벡터를 계산하면, 사용자당 벡터 1개로 유지하면서 개선 대부분을 얻을 수 있습니다(PIR-1에서 손실 2% 이내). 시각 민감도가 큰 서비스라면 시간대 버킷(예: 아침/낮/밤 3개)별 벡터만 저장하는 절충도 가능합니다. 과거 상호작용 시각은 질의와 무관하므로 그대로 입력에 넣습니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#75</b> <a href="075-transformers4rec.html">Transformers4Rec</a> — NLP Transformer를 시퀀셜 추천에 이식하는 프레임워크. 시간 등 부가 피처를 입력에 결합하는 방식 비교에 좋습니다.</li>
+<li><b>#23</b> <a href="023-gsasrec-overconfidence-negative-sampling.html">gSASRec</a> — SASRec vs BERT4Rec 성능 차이의 원인을 다룬 논문. 이 논문의 "BERT4Rec이 일관되게 우세" 관찰과 대조해 보세요.</li>
+<li><b>#77</b> <a href="077-stdp-statistics-driven-pretraining.html">Beyond the Sequence: Statistics-driven Pre-training</a> — 시퀀스 외부 통계로 시퀀셜 모델을 안정화하는 접근.</li>
+<li><b>#86</b> Not Just What, But When: Integrating Irregular Intervals to LLM for Sequential Recommendation — 상호작용 간 불규칙 시간 간격을 LLM 기반 추천에 넣는 후속 주제(아직 미발송).</li>
+<li><b>#126</b> Beyond Index-Only RoPE: Integrating Time and Order for Generative Recommendation — 위치 인코딩에 시간과 순서를 함께 넣는 생성형 추천 관점(아직 미발송).</li>
+</ul>
+
+</main>
+</body>
+</html>
