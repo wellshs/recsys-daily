@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Understanding and Modeling Passive-Negative Feedback for Short-video Sequential Recommendation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-19</span></div>
+<h1>Understanding and Modeling Passive-Negative Feedback for Short-video Sequential Recommendation</h1>
+<p class="meta">Yunzhu Pan, Chen Gao, Jianxin Chang, Yanan Niu, Yang Song, Kun Gai, Depeng Jin, Yong Li (UESTC · Tsinghua University · Kuaishou) · RecSys 2023 Long Papers 트랙</p>
+<div class="chips"><span>2023</span><span>Kuaishou</span><span>Long Papers</span><span>시퀀셜 추천</span><span>숏폼 비디오</span><span>부정 피드백</span><span>서브 관심사</span><span>SINE</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3604915.3608814">10.1145/3604915.3608814</a> · arXiv: <a href="https://arxiv.org/abs/2308.04086v1">2308.04086</a> · PDF: <a href="https://arxiv.org/pdf/2308.04086v1">arXiv PDF</a> · 코드: <a href="https://github.com/tsinghua-fib-lab/RecSys2023-SINE">GitHub</a> · 수상: 없음 · 읽기 약 13분</p>
+
+<h2>3분 요약</h2>
+<p><b>핵심 주장.</b> 숏폼 피드에서 사용자가 영상을 빠르게 넘기는 '스킵'은 대량으로 쌓이는 귀중한 부정 신호지만, 단순히 네거티브 샘플로 넣으면 오히려 성능이 떨어집니다. 스킵을 "아이템 전체가 싫다"가 아니라 "여러 서브 관심사 중 일부가 안 맞았다"로 해석해 모델링해야 한다는 것이 이 논문의 주장입니다.</p>
+<p><b>풀려는 문제.</b> 기존 시퀀셜 추천(SASRec 등)은 클릭·구매 같은 긍정 피드백 시퀀스만 봅니다. 그런데 자동 재생되는 단일 컬럼 피드에서는 '시청'이 곧 선호가 아니고, 사용자는 '관심 없음' 버튼 대신 그냥 넘겨 버립니다. 이 <b>수동적 부정 피드백(passive-negative feedback)</b>을 어떻게 학습 신호로 쓸지가 문제입니다.</p>
+<p><b>핵심 아이디어.</b> SINE(Sub-INterest learning with NegativE feedback)은 (1) K개의 서브 관심사 프로토타입을 두고, 긍정 아이템마다 "직전 스킵 아이템과 가장 크게 갈리는 프로토타입"을 그 행동의 원인 관심사로 지정하고, (2) 이 정보를 셀프 어텐션 가중치에 반영해 시퀀스를 인코딩한 뒤, (3) 타깃 아이템에 따라 서브 관심사를 적응적으로 섞어 점수를 냅니다. 학습은 {긍정, 랜덤 네거티브}와 {긍정, 스킵 네거티브} 두 BPR 손실과 프로토타입 분리 손실을 함께 씁니다. 스킵된 영상은 카테고리상 긍정 영상과 매우 닮았기 때문에, "어느 측면이 틀렸는가"를 묻는 방식이 통한다는 직관입니다.</p>
+<p><b>주요 결과.</b> Kuaishou·WeChat Channels 두 데이터에서 SINE는 Kuaishou AUC 0.6362 / GAUC 0.5700 / NDCG@2 0.7190, WeChat 0.6609 / 0.5623 / 0.6752를 기록해 9개 베이스라인을 지표 대부분에서 앞섰습니다. 반면 스킵을 그냥 네거티브로 섞은 SASRec-N은 WeChat AUC가 SASRec 0.6454 → 0.5679로 크게 떨어져 문제 설정을 뒷받침합니다.</p>
+<p><b>한계와 남는 질문.</b> 오프라인 실험만 있고 온라인 A/B는 향후 과제로 남겼습니다. 표의 일부 베이스라인(DIN의 Kuaishou AUC 0.6111 등)이 저자가 '최고 베이스라인'이라 부른 SASRec보다 높아 개선율 서술이 표와 정확히 맞지 않으며, 반복 실험 분산·유의성 검정도 없습니다. 스킵 정의(3초 미만)·긍정 정의(50% 이상 시청)에 따른 민감도도 "결론이 유지됐다"고만 언급됩니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론: 숏폼이 바꾼 피드백의 성격</h3>
+<p>전통적인 추천에서 부정 피드백이라고 하면 "노출됐지만 클릭하지 않음(expose-but-not-click)"이나 '싫어요' 버튼 같은 명시적 행동이었습니다. 저자들은 틱톡형 단일 컬럼 피드가 이 구도를 바꿨다고 봅니다. 영상은 자동 재생되고 사용자는 수동적으로 받아 보다가, 맘에 안 들면 스와이프해 넘깁니다. 그래서 '봤다'는 것만으로는 긍정이라 단정할 수 없고, 반대로 '넘겼다'는 사용자가 실제로 영상을 인지한 뒤 내린 판단이므로, 단순 미클릭보다 훨씬 확실한 부정 신호입니다.</p>
+<p>저자들은 이 신호에 대한 세 가지 관찰(중요하다, 그냥 쓰면 오히려 해롭다, 스킵 아이템은 긍정 아이템과 닮았다)을 먼저 보이고, 이를 바탕으로 SINE를 설계했다고 정리합니다.</p>
+
+<h3>2. 데이터 분석과 동기</h3>
+<p><b>2.1 밀도.</b> Kuaishou 로그에서 세 가지 피드백(유효 시청=영상 길이 절반 이상 시청, 수동적 부정=스킵, 능동적 부정='관심 없음' 등 버튼)의 사용자·아이템별 분포(CDF)를 비교합니다. 능동적 부정은 극도로 희소한 반면, 수동적 부정의 밀도는 긍정 피드백과 비슷한 수준이었습니다. 사용자는 추가 조작을 귀찮아하기 때문이고, 따라서 실질적으로 쓸 수 있는 부정 신호는 스킵이라는 결론입니다.</p>
+<p><b>2.2 그냥 쓰면 왜 안 되는가.</b> SASRec을 백본으로, (a) 시청을 긍정·랜덤 아이템을 네거티브로 쓰는 정상 학습과 (b) 실제 스킵 아이템을 네거티브 풀에 일정 비율로 섞은 SASRec-N을 하이퍼파라미터 탐색까지 거쳐 비교했습니다. 두 데이터 모두에서 SASRec-N의 AUC·GAUC·NDCG@2가 오히려 낮았습니다(정확한 막대 값은 그림 참조). 직관적으로 그럴듯한 "스킵=네거티브" 처리가 성능을 깎는다는 점이 이 논문의 출발점입니다.</p>
+<p><b>2.3 스킵은 어떻게 생기는가.</b> "사용자가 왜 넘겼는가"는 직접 알 수 없으므로, 대신 "가까운 시점에 함께 나타난 긍정 아이템과 스킵 아이템은 어떻게 다른가"를 3단계 계층 카테고리로 살폈습니다. 케이스 1(1단계 카테고리부터 다름) ~ 케이스 4(3단계까지 모두 같음)로 나눠 보면, 긍정-스킵 쌍은 카테고리가 매우 비슷하거나 같은 경우가 많았고, 긍정-랜덤 네거티브 쌍보다 같은 카테고리 비율이 높았으며 그 차이는 세분 카테고리로 갈수록 뚜렷했습니다. 즉 추천 시스템은 이미 사용자 관심을 대략 맞혔고, 스킵은 아이템의 <b>일부 측면</b>(예: 비슷한 걸 이미 많이 봄)이 어긋나서 생긴다는 해석입니다. 이것이 "부정 아이템을 긍정과 멀리 밀어내라"는 단순한 목적함수가 해로운 이유이기도 합니다. 둘은 임베딩 공간에서 원래 가까워야 하니까요.</p>
+
+<h3>3. 문제 정의</h3>
+<p>사용자 \(u\)의 아이템 시퀀스 \(S_u=\{s_1^u,\dots,s_{|S_u|}^u\}\)와 같은 길이의 피드백 라벨 시퀀스 \(R_u=\{r_1^u,\dots\}\)가 주어집니다. \(r=1\)은 긍정, \(r=0\)은 수동적 부정입니다. 목표는 두 시퀀스를 입력받아 다음 시점에 사용자 \(u\)가 아이템 \(i\)와 상호작용할 확률 \(p_{u,|S_u|+1,i}\)를 추정하는 모델입니다. 이전 시퀀셜 추천과 다른 점은 입력에 부정 행동이 섞인 <b>혼합 피드백 시퀀스</b>라는 것입니다.</p>
+
+<h3>4. 방법: SINE</h3>
+<p><b>4.1.1 서브 관심사 프로토타입과 행동 원인 할당.</b> 아이템 임베딩 행렬 \(\mathbf{E}\in\mathbb{R}^{N\times D}\)에서 시퀀스 임베딩을 꺼내고, 긍정 아이템 임베딩을 \(\mathbf{e}^{u+}\), 스킵 아이템 임베딩을 \(\mathbf{e}^{u-}\)로 표기합니다. 사용자가 영상을 고르는 이유는 스타일·크리에이터·음악 등 여러 측면이므로, 측면마다 하나씩 \(K\)개의 학습 가능한 프로토타입 \(\mathbf{Z}=(\mathbf{z}_1,\dots,\mathbf{z}_K)\)를 둡니다. 그리고 각 긍정 아이템이 "어느 측면 때문에 선택됐는가"를 다음처럼 정합니다.</p>
+<p>\[ \hat z_i=\arg\max_{k}\ \big(\mathbf{e}^{u+}\cdot\mathbf{z}_k-\mathbf{e}^{u-}\cdot\mathbf{z}_k\big) \]</p>
+<p>여기서 \(\mathbf{e}^{u-}\)는 그 긍정 행동 근처의 최근 스킵 아이템입니다. 긍정 아이템과는 잘 맞고 스킵 아이템과는 잘 안 맞는 프로토타입, 즉 <b>둘을 가장 잘 갈라 주는 측면</b>이 그 행동을 이끈 서브 관심사라는 논리입니다. 최근 스킵이 없으면 두 번째 항을 빼고 긍정 아이템과 프로토타입의 유사도만으로 고릅니다. 결과적으로 긍정 시퀀스의 각 위치에 서브 관심사 라벨 \(\hat z_{s^u_{+,1}},\dots,\hat z_{s^u_{+,|S^u_+|}}\)가 붙습니다.</p>
+<p><b>4.1.2 서브 관심사 강화 인코더.</b> 기본은 SASRec식 셀프 어텐션입니다. \(\mathbf{X}=\mathbf{E}^u+\mathbf{P}\)(\(\mathbf{P}\)는 위치 임베딩), \(\mathbf{Q}=\mathbf{X}\mathbf{W}^q,\ \mathbf{K}=\mathbf{X}\mathbf{W}^k,\ \mathbf{V}=\mathbf{X}\mathbf{W}^v\)이고 어텐션 가중치는 \(\alpha=\mathrm{Softmax}(\mathbf{Q}\mathbf{K}^\top/\sqrt d)\)입니다. 여기에 서브 관심사 간 관계를 반영하는 계수 \(\beta\)를 곱합니다.</p>
+<p>\[ \beta=\begin{cases}\beta_1, & \hat z_i=\hat z_{\text{last}}\\ \beta_2, & \hat z_i\neq \hat z_{\text{last}}\end{cases},\qquad \beta_1+\beta_2=1,\qquad \hat\alpha=\beta\cdot\alpha \]</p>
+<p>\(\hat z_{\text{last}}\)는 가장 최근 긍정 아이템의 서브 관심사입니다. 즉 "지금 활성화된 관심사"와 같은 관심사에서 나온 과거 아이템과 다른 관심사에서 나온 아이템의 어텐션 비중을 따로 조절합니다. 이후 \(\mathbf{o}^u_t=f_{\text{FFN}}(\mathrm{Norm}(\hat\alpha\mathbf{V}+\mathbf{X}))+\mathrm{Norm}(\hat\alpha\mathbf{V}+\mathbf{X})\)로 사용자 표현을 얻습니다(잔차 연결과 레이어 정규화를 쓴 표준 블록).</p>
+<p>마지막으로 이 사용자 표현을 각 프로토타입 방향으로 '물들여' \(K\)개의 사용자별 서브 관심사 벡터를 만듭니다.</p>
+<p>\[ \tilde{\mathbf{o}}^{u,k}_t=\mathbf{o}^u_t+\sigma(\mathbf{o}^u_t * \mathbf{z}_k)\cdot\mathbf{o}^u_t \]</p>
+<p>\(\sigma\)는 시그모이드, \(*\)는 원소곱으로, 프로토타입 \(\mathbf{z}_k\)와 정렬된 차원을 게이트로 증폭하는 형태입니다.</p>
+<p><b>4.2 적응적 융합 예측층.</b> 타깃 아이템 \(\mathbf{e}_i\)가 어느 관심사에 해당하는지에 따라 서브 관심사의 중요도가 달라야 합니다. 그래서 \(r_k=\sigma(\mathbf{W}[\mathbf{e}_i;\tilde{\mathbf{o}}^{u,k}_t]+\mathbf{b})\)로 관심사별 점수를 매기고 \(\gamma_k=r_k/\sum_{k'}r_{k'}\)로 정규화한 뒤</p>
+<p>\[ \mathrm{Score}(u,i,t)=\sum_{k=1}^{K}\gamma_k\,\big(\tilde{\mathbf{o}}^{u,k}_t\cdot\mathbf{e}_i\big) \]</p>
+<p>로 최종 점수를 냅니다. 저자들은 이것이 "행동마다 관심사 하나만 작동한다"는 하드 할당(한 \(\gamma_k\)만 1)의 일반화라고 설명합니다.</p>
+<p><b>4.3 공동 최적화.</b> 스킵은 이미 배포된 추천기가 노출한 아이템에서만 생기므로, 관찰되지 않은 아이템도 여전히 필요합니다. 그래서 두 종류의 BPR 쌍을 씁니다.</p>
+<p>\[ L_1=\sum_{(u,i,j)\in O_1}-\ln\sigma\big(y(u,i)-y(u,j)\big),\qquad L_2=\sum_{(u,i,j)\in O_2}-\ln\sigma\big(y(u,i)-y(u,j)\big) \]</p>
+<p>\(O_1\)은 (긍정 \(i\), 랜덤으로 뽑은 미관찰 \(j\)) 쌍, \(O_2\)는 (긍정 \(i\), 실제 스킵 \(j\)) 쌍이고 \(y(u,\cdot)\)는 위 Score입니다. 여기에 프로토타입이 서로 다른 측면을 맡도록 distance correlation 기반 분리 손실 \(L_{dis}=\mathrm{dCor}(\mathbf{Z})\)를 더해</p>
+<p>\[ L=\lambda_1L_1+\lambda_2L_2+\lambda_3L_{dis},\qquad \lambda_1+\lambda_2+\lambda_3=1 \]</p>
+<p>을 최소화합니다. \(\lambda\)로 두 네거티브의 비중을 조절할 수 있다는 점이 SASRec-N의 '섞어서 샘플링'과의 차이입니다.</p>
+
+<h3>5. 실험</h3>
+<p><b>데이터.</b> 10-core 필터링 후 WeChat Channels(2021 빅데이터 챌린지, 2주) 사용자 19,901 / 아이템 94,910 / 상호작용 약 620만(긍정 405만, 부정 215만, 평균 길이 311), Kuaishou(2020.10.22~28, 1주) 사용자 37,497 / 아이템 126,293 / 상호작용 약 905만(긍정 640만, 부정 265만, 평균 길이 241). 긍정은 영상 길이 50% 이상 시청, 수동적 부정은 3초 미만 시청으로 정의했고, 마지막 두 상호작용을 검증·테스트로 분리합니다.</p>
+<p><b>지표·베이스라인.</b> AUC, GAUC(사용자별 AUC를 가중 평균), NDCG@2. 베이스라인은 SASRec, SLi-Rec, DIN, DIEN, Caser, GRU4Rec, CLSR, FeedRec(다중 피드백 뉴스 추천), SASRec-N이며 표에는 NCF도 들어 있습니다. 모두 Microsoft Recommenders 프레임워크로 구현, 임베딩 차원 50, 학습률·배치 크기는 그리드 탐색했습니다.</p>
+<p><b>RQ1 전체 성능(핵심 행만).</b></p>
+<table>
+<tr><th>모델</th><th>KS AUC</th><th>KS GAUC</th><th>KS NDCG@2</th><th>WC AUC</th><th>WC GAUC</th><th>WC NDCG@2</th></tr>
+<tr><td>SASRec</td><td>0.5830</td><td>0.5305</td><td>0.7002</td><td>0.6454</td><td>0.5408</td><td>0.6654</td></tr>
+<tr><td>DIN</td><td>0.6111</td><td>0.5216</td><td>0.4766</td><td>0.6379</td><td>0.5173</td><td>0.4557</td></tr>
+<tr><td>DIEN</td><td>0.5840</td><td>0.5346</td><td>0.5917</td><td>0.6497</td><td>0.5361</td><td>0.5413</td></tr>
+<tr><td>CLSR</td><td>0.5676</td><td>0.5617</td><td>0.6428</td><td>0.6423</td><td>0.5325</td><td>0.5573</td></tr>
+<tr><td>SASRec-N</td><td>0.5509</td><td>0.5200</td><td>0.6958</td><td>0.5679</td><td>0.5245</td><td>0.6622</td></tr>
+<tr><td>FeedRec</td><td>0.5367</td><td>0.5102</td><td>0.6922</td><td>0.5470</td><td>0.5249</td><td>0.6612</td></tr>
+<tr><td><b>SINE</b></td><td><b>0.6362</b></td><td><b>0.5700</b></td><td><b>0.7190</b></td><td><b>0.6609</b></td><td><b>0.5623</b></td><td><b>0.6752</b></td></tr>
+</table>
+<p>(KS=Kuaishou, WC=WeChat.) 저자들의 해석은 세 가지입니다. ① SINE가 일관되게 가장 좋고, 본문에서는 Kuaishou에서 SASRec 대비 AUC 5.32%, GAUC 3.95%, NDCG 1.88%, WeChat에서 평균 1.56% 개선이라고 서술합니다(표 값으로 직접 나눠 보면 수치가 정확히 일치하지 않으니 원문 표를 기준으로 보는 것이 안전합니다). ② 부정 피드백을 쓰는 FeedRec이 SASRec-N보다도 낮은데, 스킵은 명시적 '싫어요'보다 약한 비선호 신호라서 이를 강한 부정으로 다루면 해가 된다는 설명입니다. ③ CLSR·SLi-Rec처럼 긍정만 보는 강한 모델이 숏폼 데이터에서 약한 것은 긍정이 상대적으로 희소하기 때문이며, 이는 부정 신호 활용의 필요성을 뒷받침한다고 봅니다.</p>
+<p><b>RQ2 어블레이션.</b> 적응적 융합을 빼고 관심사 하나만 활성화하면(w/o AF) Kuaishou 0.6204/0.5411/0.7055, WeChat 0.6053/0.5483/0.6703으로 0.49~5.56% 하락합니다. 부정 피드백 학습 전체(따라서 서브 관심사 설계도)를 빼면(w/o NF) Kuaishou 0.5720/0.5295/0.6988, WeChat 0.6076/0.5293/0.6631로 1.21~6.42% 하락합니다. 부정 피드백을 '서브 관심사 불일치'로 해석하는 틀 전체가 기여한다는 결론입니다.</p>
+<p><b>RQ3 하이퍼파라미터.</b> 서브 관심사 수 \(K\)를 1~10으로 바꾸면, \(K=1\)(사실상 SASRec으로 퇴화)에서 \(K=2\)로 갈 때 두 데이터·모든 지표에서 뚜렷하게 오릅니다. 최적값은 Kuaishou 2, WeChat 7로 플랫폼마다 달랐습니다. 학습률 0.003, 배치 32가 가장 좋았습니다.</p>
+
+<h3>6. 관련 연구</h3>
+<p>(1) 시퀀셜 추천: 마르코프 체인부터 GRU4Rec·SASRec·BERT4Rec, 장단기 관심 분리(SLi-Rec, CLSR), 초장기 시퀀스(SIM 등)까지 대부분 긍정 시퀀스만 다룹니다. 이커머스 데이터 위주로 발전해 왔기 때문이라는 진단입니다. (2) 다중 피드백 학습: 클릭·장바구니·구매 같은 다중 행동 추천은 주로 여러 종류의 '긍정'을 다루고, 노출 편향·expose-but-not-click 연구는 사용자가 아이템을 실제로 봤는지 보장할 수 없으며 시퀀스를 잘 고려하지 않는다는 점에서 이 논문과 다릅니다. (3) 다중 관심 학습: MIND(캡슐 네트워크), ComiRec 등은 서브 관심사를 비지도로 뽑아 해석이 어렵지만, SINE는 스킵을 서브 관심사의 감독 신호로 쓴다는 점을 차별점으로 내세웁니다.</p>
+
+<h3>7. 결론과 향후 과제</h3>
+<p>스킵은 중요하고(밀도), 다루기 어렵고(단순 네거티브화는 손해), 그 이유는 스킵 아이템이 긍정과 닮았기 때문이라는 분석을 바탕으로, 서브 관심사 불일치로 스킵을 모델링하는 SINE를 제안했습니다. 향후 실제 서비스 A/B 테스트와 좋아요·공유 같은 명시적 긍정 신호 추가를 계획으로 밝힙니다.</p>
+
+<div class="callout"><b>실무 관점 메모.</b> 스킵을 하드 네거티브로 쓸 때 성능이 떨어지는 현상은 많은 팀이 겪는 일입니다. 이 논문의 처방은 (a) 랜덤 네거티브와 스킵 네거티브를 <b>별도 손실로 분리</b>해 가중치를 조절하고, (b) 표현을 여러 측면으로 쪼개 스킵이 "모든 측면"을 밀어내지 않게 하는 것입니다. 모델 전체를 도입하지 않더라도 (a)만으로도 시도해 볼 가치가 있습니다.</div>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>수동적 부정 피드백(passive-negative)</b>: 사용자가 버튼을 누르지 않고 영상을 빨리 넘기는 행동. 이 논문에서는 3초 미만 시청으로 정의했습니다. 실제로 노출·인지된 뒤의 판단이라 미클릭보다 신호가 명확합니다.</li>
+<li><b>능동적 부정 피드백(active-negative)</b>: '관심 없음', '비슷한 추천 줄이기' 같은 명시적 조작. 신호는 강하지만 매우 희소합니다.</li>
+<li><b>SASRec</b>: 인과 마스크 셀프 어텐션으로 과거 아이템 시퀀스를 인코딩해 다음 아이템을 예측하는 대표적 시퀀셜 모델. SINE의 백본입니다.</li>
+<li><b>BPR 손실</b>: 긍정 아이템 점수가 네거티브 점수보다 크도록 \(-\ln\sigma(y_i-y_j)\)를 최소화하는 쌍별(pairwise) 손실.</li>
+<li><b>다중 관심(multi-interest) 모델링</b>: 사용자를 하나의 벡터가 아니라 여러 관심 벡터로 표현하는 접근(MIND, ComiRec 등). SINE의 서브 관심사도 이 계보입니다.</li>
+<li><b>Distance correlation(dCor)</b>: 두 변수 간 선형·비선형 의존성을 모두 잡는 통계량. 0이면 독립. 프로토타입들이 서로 다른 정보를 담도록 만드는 정규화에 쓰였습니다.</li>
+<li><b>GAUC</b>: 사용자별로 AUC를 구한 뒤 (보통 노출 수로) 가중 평균한 지표. 헤비 유저가 전체 AUC를 좌우하는 문제를 줄입니다.</li>
+<li><b>N-core 필터링</b>: 상호작용이 N회 미만인 사용자·아이템을 반복 제거하는 전처리. 이 논문은 N=10.</li>
+<li><b>Exposure bias / expose-but-not-click</b>: 노출된 것만 관찰된다는 편향과, 노출됐지만 클릭 안 한 것을 부정으로 보는 관행. 사용자가 실제로 보지 못했을 수도 있다는 점에서 스킵과 다릅니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>[사실·객관식] 실험에서 '수동적 부정 피드백'의 정의는? (A) '관심 없음' 클릭 (B) 3초 미만 시청 (C) 영상 길이 50% 미만 시청 (D) 노출 후 미클릭
+<details><summary>정답 보기</summary>(B). 긍정은 50% 이상 시청, 수동적 부정은 3초 미만 시청으로 정의했습니다. 저자들은 다른 정의로도 개선이 유지됐다고 언급합니다.</details></li>
+<li>[사실] 2.1절 분석에서 능동적 부정과 수동적 부정의 밀도는 어떻게 비교되었나요?
+<details><summary>정답 보기</summary>능동적 부정은 매우 희소했고, 수동적 부정은 긍정 피드백과 비슷한 밀도를 보였습니다. 그래서 실제로 쓸 수 있는 부정 신호는 스킵이라는 결론입니다.</details></li>
+<li>[사실] 서브 관심사 수 K의 최적값은 데이터셋별로 무엇이었나요?
+<details><summary>정답 보기</summary>Kuaishou 2, WeChat 7. K=1이면 모델이 SASRec으로 퇴화하며, 1→2에서 성능이 뚜렷하게 오릅니다.</details></li>
+<li>[원리] 식 \(\hat z_i=\arg\max_k(\mathbf{e}^{u+}\cdot\mathbf{z}_k-\mathbf{e}^{u-}\cdot\mathbf{z}_k)\)에서 차이 항을 쓰는 이유는?
+<details><summary>정답 보기</summary>긍정·스킵 아이템이 대체로 비슷하므로, 둘 모두와 맞는 측면은 행동을 설명하지 못합니다. 긍정과는 맞고 스킵과는 안 맞는, 즉 둘을 가장 잘 구분하는 측면이 "이번 선택을 이끈 서브 관심사"라고 보는 것입니다.</details></li>
+<li>[원리·객관식] 어텐션 계수 \(\beta\)가 하는 일은? (A) 위치에 따른 감쇠 (B) 최근 긍정 아이템과 같은 서브 관심사인 과거 아이템과 다른 아이템의 어텐션 비중을 달리 조절 (C) 긍정·부정 손실 비중 조절 (D) 프로토타입 간 거리 최대화
+<details><summary>정답 보기</summary>(B). \(\beta_1\)(같은 관심사)과 \(\beta_2\)(다른 관심사)를 \(\beta_1+\beta_2=1\) 조건으로 두고 \(\hat\alpha=\beta\alpha\)로 곱합니다. (C)는 \(\lambda\), (D)는 \(L_{dis}\)의 역할입니다.</details></li>
+<li>[원리] SASRec-N과 SINE의 손실 설계는 어떻게 다른가요?
+<details><summary>정답 보기</summary>SASRec-N은 스킵 아이템을 랜덤 네거티브 풀에 일정 비율로 섞어 하나의 손실로 학습합니다. SINE는 {긍정, 랜덤}과 {긍정, 스킵}을 별도 BPR 손실 \(L_1, L_2\)로 두고 \(\lambda\)로 비중을 조절하며, 점수 자체도 서브 관심사 가중합이라 스킵이 사용자 표현 전체를 밀어내지 않습니다. 여기에 프로토타입 분리 손실도 추가됩니다.</details></li>
+<li>[결과 해석] FeedRec이 SASRec-N보다도 낮게 나온 이유를 저자들은 어떻게 설명했나요?
+<details><summary>정답 보기</summary>부정 피드백을 적절한 방식 없이 쓰면 성능을 악화시킬 수 있고, 특히 스킵은 명시적 부정보다 약한 '비선호' 신호라서 이를 강한 부정처럼 다루면 해가 된다는 설명입니다.</details></li>
+<li>[결과 해석] 어블레이션에서 w/o NF가 WeChat AUC 0.6076, w/o AF가 0.6053으로 비슷한 반면 Kuaishou에서는 w/o NF가 0.5720으로 훨씬 낮습니다. 무엇을 시사하나요?
+<details><summary>정답 보기</summary>Kuaishou에서는 부정 피드백(과 서브 관심사) 학습 자체의 기여가 크고, WeChat에서는 융합 방식이 빠질 때의 손실도 그 못지않게 크다는 뜻입니다. 최적 K가 WeChat 7로 커서 여러 관심사를 잘 섞는 일이 더 중요할 수 있다는 해석이 가능하나, 논문이 직접 분석하진 않았으므로 가설 수준입니다.</details></li>
+<li>[비판] 이 논문의 실험 보고에서 아쉬운 점 두 가지를 들어 보세요.
+<details><summary>정답 보기</summary>예: (1) 본문에서 SASRec을 최고 베이스라인이라 부르지만 Kuaishou AUC는 DIN(0.6111)이, GAUC는 CLSR(0.5617)이 더 높아 개선율 서술이 표와 어긋납니다. (2) 반복 실행 분산·유의성 검정이 없고, 온라인 A/B가 없으며, 1~2주 로그에 NDCG@2라는 매우 짧은 컷오프만 보고합니다. 스킵 임계값 민감도도 수치로 제시되지 않았습니다.</details></li>
+<li>[적용] 우리 숏폼 서비스의 랭킹 모델에 스킵 신호를 도입하려 합니다. SINE 전체를 쓰지 않고 이 논문의 통찰을 적용한다면?
+<details><summary>정답 보기</summary>예: (1) 스킵 네거티브와 랜덤/인배치 네거티브를 별도 손실 헤드로 분리하고 가중치를 따로 튜닝, (2) 스킵을 무조건 강한 부정이 아닌 "약한 부정" 라벨로 두거나 시청 비율 기반의 연속 라벨로 사용, (3) 다중 관심 사용자 표현에서 스킵이 해당 측면만 억제하도록 타깃-의존 관심 가중을 도입, (4) 스킵 정의(초 단위 vs 길이 대비 비율)를 바꿔 가며 오프라인·온라인으로 민감도 확인.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#23</b> gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling — 시퀀셜 모델에서 네거티브 샘플링이 점수 보정에 미치는 영향.</li>
+<li><b>#18</b> Denoising Self-Attentive Sequential Recommendation — 시퀀스 속 '잡음 상호작용'을 다루는 또 다른 관점.</li>
+<li><b>#95</b> Learning From Negative User Feedback and Measuring Responsiveness for Sequential Recommenders — 시퀀셜 추천에서 부정 피드백을 학습 신호로 쓰는 산업 사례.</li>
+<li><b>#264</b> Uncovering User Interest from Biased and Noised Watch Time in Video Recommendation — 시청 시간을 긍정/부정 라벨로 바꿀 때의 편향 문제.</li>
+<li><b>#357</b> Leveraging Explicit Negative Feedback in Large-Scale Recommendation Systems: A Case Study — 능동적(명시적) 부정 피드백 활용과의 대비.</li>
+</ul>
+
+</main>
+</body>
+</html>
