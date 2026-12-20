@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scaling Law of Large Sequential Recommendation Models</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-21</span></div>
+<h1>Scaling Law of Large Sequential Recommendation Models</h1>
+<p class="meta">Gaowei Zhang, Yupeng Hou, Hongyu Lu, Yu Chen, Wayne Xin Zhao, Ji-Rong Wen (Renmin University of China · UC San Diego · WeChat, Tencent) · RecSys 2024 Long Papers 트랙</p>
+<div class="chips"><span>2024</span><span>Tencent</span><span>Long Papers</span><span>시퀀셜 추천</span><span>스케일링 법칙</span><span>Decoder-only Transformer</span><span>ID 기반</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3640457.3688129">10.1145/3640457.3688129</a> · arXiv: <a href="https://arxiv.org/abs/2311.11351v1">2311.11351</a> · PDF: <a href="https://arxiv.org/pdf/2311.11351v1">arXiv PDF</a> · 수상: 없음 · 읽기 약 12분</p>
+<div class="callout">원문 메모: 이 해설은 arXiv v1(2023-11)을 기준으로 작성했습니다. RecSys 2024 게재본은 일부 수치·표현이 다를 수 있으니 정확한 값은 게재본을 확인하세요. 실험은 모두 공개 데이터셋(MovieLens-20M, Amazon-2018)이며 Tencent 서비스의 온라인 실험은 없습니다.</div>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 주장.</b> 아이템 ID만 쓰는 순수 시퀀셜 추천에서도 decoder-only 트랜스포머를 9.8만~8.3억 파라미터까지 키우면, 테스트 손실이 비임베딩 파라미터 수에 대해 멱법칙(power law)을 따르며 줄어든다는 것을 보인 실증 연구입니다. 데이터가 적은 "데이터 제약" 상황에서도 법칙이 유지된다는 점이 핵심입니다.</p>
+<p><b>풀려는 문제.</b> NLP·CV의 스케일링 법칙은 잘 알려져 있지만, 추천은 상호작용 데이터가 희소하고 노이즈가 많아 같은 법칙이 통하는지 불분명했습니다. 기존 추천 스케일링 연구는 피처가 풍부한 CTR 모델이나 텍스트 기반 모델에 집중했고, SASRec·BERT4Rec처럼 2층짜리 작은 모델이 관행인 ID 기반 시퀀셜 추천은 거의 다뤄지지 않았습니다.</p>
+<p><b>핵심 아이디어.</b> 새로운 모델 구조를 제안하기보다, SASRec과 같은 causal decoder를 그대로 두고 "크게 키워도 안정적으로 학습되게" 만드는 두 가지 학습 기법을 붙였습니다. (1) 하위 층에는 큰 dropout, 상위 층에는 작은 dropout을 주는 <i>layer-wise adaptive dropout</i>, (2) 초반엔 Adam, 수렴하면 SGD로 갈아타는 <i>switching optimizer</i> 전략입니다. 이렇게 학습한 모델군을 LSRM(Large Sequential Recommendation Model)이라 부릅니다.</p>
+<p><b>주요 결과.</b> MovieLens-20M에서 작은 모델 4개(98.3K~9.4M)로 맞춘 곡선 \(L(N)=E_N+(N_0/N)^{\alpha_N}\)이 75.5M·0.8B 모델의 손실을 잘 예측했고, 지수 \(\alpha_N=0.121\)은 언어 모델의 0.07보다 컸습니다. 48층·0.83B LSRM<sub>deep</sub>은 NDCG@10 0.2319로 SASRec(0.1212)·GRU4Rec(0.1281) 대비 약 두 배였습니다. 롱테일·콜드스타트·도메인 전이·노이즈 강건성·궤적 예측 다섯 과제에서도 큰 모델이 일관되게 우세했습니다.</p>
+<p><b>한계와 질문.</b> 데이터셋이 2개(사실상 손실 곡선 적합은 MovieLens 중심)뿐이고, 0.8B 수준에서는 NDCG 개선이 둔화돼 데이터 부족이 병목으로 보입니다. 비교 베이스라인은 모두 2층·64차원 기본 설정이라 "같은 계산량에서의 공정 비교"는 아니며, 추론 비용·서빙 지연에 대한 실측도 없습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론: 왜 시퀀셜 추천에서 스케일링을 묻는가</h3>
+<p>스케일링 법칙은 "모델 크기나 데이터 크기를 늘리면 성능이 어떤 함수 꼴로 좋아지는가"를 설명하는 경험 법칙입니다. 언어 모델에서는 손실이 파라미터 수에 대해 멱법칙으로 줄어든다는 사실이 대형 모델 설계의 나침반 역할을 했습니다.</p>
+<p>저자들은 시퀀셜 추천이 언어 모델링과 구조적으로 닮았다는 점에 주목합니다. 사용자 행동 로그를 시간순 아이템 ID 열로 놓고 다음 ID를 맞히는 것은, 토큰 열에서 다음 토큰을 맞히는 것과 같은 꼴입니다. 그렇다면 언어 모델의 스케일링 법칙이 추천에서도 성립하는지, 성립한다면 어떻게 다른지를 묻는 것이 자연스럽습니다.</p>
+<p>하지만 추천 데이터는 매우 희소하고 노이즈가 많습니다. 언어 모델에서도 데이터가 부족한 환경은 다른 스케일링 양상을 보인다는 선행 연구가 있으므로, 추천 데이터의 특성이 법칙에 어떤 영향을 주는지가 핵심 질문이 됩니다. 또 실무 입장에서는 손실이 줄어드는 것만으로는 부족하고, 콜드스타트·롱테일처럼 어려운 상황에서 정말 큰 모델이 이기는지가 중요합니다.</p>
+<p>그래서 논문의 기여는 세 가지로 정리됩니다. ① 순수 ID 기반 decoder-only 추천 모델을 0.8B까지 안정적으로 키운 첫 스케일링 연구, ② 모델 크기·데이터 크기·데이터 반복·모델 형태(shape)에 대한 체계적 실험과 손실 예측, ③ 다섯 가지 어려운 추천 과제에서 큰 모델의 이점 검증입니다. 저자들은 Table I에서 Guo et al., Ardalani et al.(CTR), Chitlangia et al.(광고 시퀀스), Shin et al.(텍스트 기반)과 비교해, ID 기반·무피처·시퀀스·데이터 스케일링·학습 기법·복잡 과제 검증을 모두 갖춘 연구는 자신들뿐이라고 정리합니다.</p>
+
+<h3>2. 관련 연구</h3>
+<p><b>시퀀셜 추천.</b> 마르코프 체인에서 시작해 CNN(Caser), RNN(GRU4Rec), GNN, MLP(FMLP), 그리고 SASRec·BERT4Rec 같은 트랜스포머 계열로 발전했습니다. 다만 이들 대부분은 2층 정도의 작은 모델이어서, 크기를 키웠을 때의 거동은 거의 연구되지 않았습니다.</p>
+<p><b>스케일링 법칙.</b> Kaplan et al. 이후 언어·비전에서 크기와 성능의 관계가 정량화됐고, 작은 모델로 큰 모델 성능을 미리 맞히는 "predictable scaling"도 GPT-4 보고서에서 강조됐습니다. 추천에서는 CTR 모델의 스케일링이 "파라미터를 늘려도 효과가 시들다"는 결론(Ardalani et al.), 임베딩 붕괴(embedding collapse, Guo et al.) 등이 보고됐습니다.</p>
+<p><b>LLM 기반 추천.</b> LLM을 제로샷 랭커로 쓰거나 파인튜닝하는 흐름이 있지만, 입출력이 텍스트여서 ID로 표현되는 행동 의미와 간극이 있습니다. 저자들은 연구 커뮤니티의 주류 데이터 형식인 ID 기반 설정에서 법칙을 확인하는 것이 더 근본적이라고 봅니다.</p>
+
+<h3>3.1 모델 구조</h3>
+<p>구조는 의도적으로 평범합니다. 아이템 전체 집합을 어휘(vocabulary)로 보고 임베딩 행렬 \(\mathbf{E}\in\mathbb{R}^{n\times d}\)를 둡니다(\(n\): 아이템 수, \(d\): 차원). 언어 모델과 달리 아이템 ID를 BPE처럼 쪼개지 않는데, ID는 플랫폼마다 달라 플랫폼 간에 옮길 수 있는 하위 단위가 없기 때문입니다. 위치 정보는 학습형 위치 임베딩 \(\mathbf{P}\in\mathbb{R}^{s\times d}\)로 넣고, 최대 길이 \(s=50\)입니다. 위치 \(i\)의 아이템 \(v_i\) 입력은 \(\mathbf{e}_{v_i}+\mathbf{p}_i\)입니다.</p>
+<p>그 위에 decoder 블록을 쌓습니다. 각 층 \(l\)에서 은닉 행렬 \(\mathbf{H}^l\)로부터 Q, K, V를 만들고 다중 헤드 어텐션을 계산합니다.</p>
+<p>\[ \mathrm{head}_i=\mathrm{Attention}(\mathbf{Q}_i,\mathbf{K}_i,\mathbf{V}_i),\quad \mathrm{MultiHead}(\mathbf{H}^l)=[\mathrm{head}_1;\dots;\mathrm{head}_h]\,\mathbf{W}^O \]</p>
+<p>여기서 \(h\)는 헤드 수, \([\cdot;\cdot]\)는 이어 붙이기, \(\mathbf{W}^O\)는 출력 투영 행렬입니다. 단방향 마스크로 각 위치는 자기 자신과 과거만 봅니다. 이어 GeLU 활성화를 쓰는 위치별 FFN이 붙습니다. 결국 SASRec과 같은 causal decoder이며, HuggingFace로 구현하고 RecBole에서 학습·평가했습니다.</p>
+
+<h3>3.2 학습 기법: 크게 키우면 학습이 흔들린다</h3>
+<p>목표는 앞의 \(t\)개 아이템을 보고 \(t+1\)번째 아이템을 맞히는 다음 아이템 예측입니다. 안정화를 위해 잔차 연결과 pre-LayerNorm을 쓰고, 코사인 학습률 스케줄과 weight decay를 씁니다. 흥미로운 점은 weight decay를 \(1\times10^{-8}\)로 아주 작게 잡았다는 것입니다. 언어 모델 관행처럼 크게 주면 과소적합이 생겼고, 저자들은 이를 추천 데이터의 희소성 탓으로 추정합니다.</p>
+<p><b>Layer-wise adaptive dropout(LAD).</b> 고정 dropout은 작은 모델에선 괜찮지만, 큰 모델에서 과적합과 과소적합 사이 균형을 잡기 어렵습니다. 저자들은 층마다 dropout 비율을 다르게 둡니다. 원시 데이터를 직접 다루는 하위 층은 처리 자체가 비교적 단순하므로 큰 dropout으로 과적합을 막고, 추상 표현을 만드는 상위 층은 작은 dropout으로 정보 손실과 과소적합을 줄입니다. Fig. 1의 블록 표기로는 각 서브층이 \(g(x)=x+\mathrm{Dropout}(g(\mathrm{LayerNorm}(x)),r)\) 꼴이고, \(r\)이 층별로 달라집니다.</p>
+<p><b>Switching optimizer(SO).</b> Adam은 초반 수렴은 빠르지만 최종 손실이 SGD보다 높게 남았습니다. 그래서 Adam으로 수렴점까지 학습한 뒤 SGD로 바꿔 이어서 학습합니다(Algorithm 1). 선행 연구는 전환 시점도 학습해야 한다고 했지만, 이 데이터셋들에선 전환 시점의 영향이 거의 없어서 그냥 "Adam이 수렴한 지점"을 전환점으로 썼습니다.</p>
+<p><b>어블레이션(Table III, MovieLens-20M 테스트 교차엔트로피).</b> 24층 모델은 두 기법 모두 쓸 때 4.7182, LAD 제외 4.7296, SO 제외 4.7230, 둘 다 제외 4.7504로, 기법을 뺄수록 손실이 올라갔습니다. 2층 작은 모델은 값이 5.60~5.63 범위에서 크게 변하지 않았는데, 저자들은 이를 "고정 dropout은 작은 모델엔 충분하지만 큰 모델 스케일업에는 부족하다"는 근거로 해석합니다.</p>
+
+<h3>3.3 데이터와 측정 방법</h3>
+<p>데이터는 MovieLens-20M(사용자 138,493, 아이템 26,427, 상호작용 18,476,840)과 Amazon-2018입니다. Amazon은 29개 도메인의 기록을 사용자별로 합쳐 시간순으로 정렬한 "mix" 데이터셋으로 만들고, 30-core 필터링 후 사용자 367,710, 아이템 240,320, 상호작용 21,787,957입니다. 제목·카테고리 같은 부가 정보는 일부러 버리고 ID만 남겼습니다.</p>
+<p>저자들은 이것이 매우 "데이터 제약"된 상황임을 강조합니다. 0.8B 모델을 학습하는데 상호작용은 1,850만 개 수준이고, 같은 크기의 언어 모델은 보통 100억 토큰 이상을 씁니다.</p>
+<p>성능은 두 층위로 잽니다. 스케일링 분석에는 각 아이템을 하나의 클래스로 보는 교차엔트로피 손실(시퀀스 평균)을, 추천 평가에는 leave-one-out(마지막 아이템=테스트, 그 직전=검증) 분할에서 HR@N, NDCG@N(N=5,10,50)과 다양성 지표 Coverage를 씁니다.</p>
+<p>효율 분석에서는 층당 어텐션 비용 \(O(n^2 d)\)(여기서 \(n\)은 시퀀스 길이), L층 전체 \(O(n^2 dL)\), 공간 복잡도 \(O(|I|d+nd+d^2)\)(\(|I|\)는 아이템 수)를 제시하고, 양자화(FP32→INT8/INT4)가 대안이 될 수 있지만 추천에서의 효과 검증은 후속 과제로 남깁니다. 실험 장비는 A100 40GB 8장입니다.</p>
+
+<h3>4.1 모델 크기에 따른 스케일링</h3>
+<p>스케일링의 세 축(계산량 C, 모델 크기 N, 데이터 크기 D) 중 계산량은 충분히 확보한 채 N과 D에 집중합니다. 기본 형태는 \(d_{model}=d_{attn}=d_{ff}/4\)이고, Table IV 설정은 다음과 같습니다(비임베딩 파라미터 기준).</p>
+<table>
+<tr><th>비임베딩 파라미터</th><th>층</th><th>d_model</th><th>헤드</th><th>에폭</th></tr>
+<tr><td>98,304</td><td>2</td><td>64</td><td>2</td><td>30</td></tr>
+<tr><td>786,432</td><td>4</td><td>128</td><td>4</td><td>30</td></tr>
+<tr><td>9,437,184</td><td>12</td><td>256</td><td>8</td><td>27</td></tr>
+<tr><td>75,497,472</td><td>24</td><td>512</td><td>8</td><td>12</td></tr>
+<tr><td>829,440,000</td><td>48</td><td>1200</td><td>24</td><td>12</td></tr>
+</table>
+<p>(표에는 1,572,864/8층/128차원 설정도 있으며, 전역 배치 크기는 모두 256입니다.) 손실을 다음 멱법칙으로 맞춥니다.</p>
+<p>\[ L(N)=E_N+\left(\frac{N_0}{N}\right)^{\alpha_N} \]</p>
+<p>\(N\)은 비임베딩 파라미터 수, \(E_N\)은 아무리 키워도 남는 "줄일 수 없는 손실"(데이터 분포 자체의 엔트로피 추정), \(N_0\)는 규모 상수, \(\alpha_N\)은 데이터셋마다 다른 스케일링 지수입니다. \(\alpha_N\)이 클수록 모델을 키울 때 손실이 빨리 줄어듭니다.</p>
+<p>MovieLens-20M에서 98.3K~9.4M 네 모델로 적합하자 \(E_N=4.9\), \(N_0=6.8\times10^5\), \(\alpha_N=0.121\)이 나왔습니다. 이 곡선은 적합에 쓰지 않은 75.5M과 0.8B 모델의 실제 손실과 거의 맞았습니다. 즉 100배 이상 작은 모델들로 큰 모델의 성능을 예측할 수 있다는 "predictable scaling"이 추천에서도 가능하다는 것이 저자들의 주장입니다.</p>
+<p>\(\alpha_N=0.121\)은 언어 모델의 약 0.07보다 큽니다. 저자들은 데이터가 제약하지 않는다면 추천에서 크기를 키우는 이득이 NLP보다 클 수 있다고 해석합니다. 동시에 데이터가 희소해질수록 \(\alpha_N\)이 작아져 곡선이 평평해진다고 관찰합니다. NDCG로 봐도 비슷한 경향이었지만, 0.8B 구간에서는 NDCG 개선이 둔해지는 "저수익 구간"이 보였고, 저자들은 이를 데이터 크기의 한계로 추정합니다.</p>
+
+<h3>4.2 데이터 크기에 따른 스케일링</h3>
+<p>MovieLens에서 1.8M, 9.2M, 18.5M 상호작용 세 수준의 데이터셋을 만들고(전역 배치는 고정), 각 수준에서 98.3K, 0.78M, 9.44M, 75.5M 네 모델을 학습했습니다. 결론은 두 가지입니다.</p>
+<p>첫째, 전체의 10%(1.8M)까지 줄인 극단적 데이터 제약에서도 각 수준의 손실이 멱법칙으로 맞춰졌습니다. 둘째, 큰 모델이 데이터 효율적입니다. 예컨대 75.5M 모델은 9.2M 데이터로 테스트 손실 6.1217에 도달했는데, 98.3K 모델은 같은 손실을 내는 데 18.5M 데이터가 필요했습니다. 또한 같은 양의 데이터를 추가했을 때 큰 모델일수록 손실 개선 폭이 컸습니다.</p>
+
+<h3>4.3 데이터 반복</h3>
+<p>데이터 한 바퀴(1 epoch)로 수렴하기 어려운 상황을 data-constrained scaling이라 부릅니다. 언어 모델에서도 데이터를 반복해 쓰는 것이 도움이 된다는 연구가 있습니다. 저자들은 75.5M과 98.3K 모델을 최대 30 에폭 학습하며 검증 손실을 기록했습니다.</p>
+<p>두 모델 모두 1 에폭으로는 수렴하지 않았고 2~5 에폭 반복에서 분명한 이득을 봤습니다. 6~12 에폭에서는 이득이 빠르게 줄고, 13~30 에폭에선 사실상 0이 되며, 큰 모델은 과적합 위험이 커졌습니다. 고유 데이터 양이 한계를 정하기 때문에 반복이 무한정 도움이 되지는 않는다는 뜻입니다. 그래서 이후 추천 성능 실험은 모두 데이터 반복을 허용하며 수렴까지 학습합니다.</p>
+
+<h3>4.4 모델 형태(깊이 vs 너비)의 영향</h3>
+<p>형태는 종횡비 \(R=d_{model}/n_{layer}\)로 잽니다. \(R\)이 작으면 깊고 좁은 모델, 크면 얕고 넓은 모델입니다. 1.57M, 9.43M, 75.5M 세 크기에서 총 비임베딩 파라미터를 고정한 채 형태를 세 가지로 바꿨습니다. 예를 들어 1.57M에서는 \(R=2\)(32층·64차원), 16(8층·128차원), 128(2층·256차원)입니다.</p>
+<p>Table IV의 기본 형태 대비 손실 증가율(Fig. 4)은 넓은 범위의 형태 변화에도 작았고, 모델이 클수록 형태의 영향은 더 줄었습니다. 언어 모델에서 Kaplan et al.이 관찰한 "형태 의존성은 약하다"와 같은 결론이며, 저자들은 대규모 하이퍼파라미터 탐색이 꼭 필요하지 않을 수 있다고 봅니다.</p>
+
+<h3>5.1 추천 성능 비교</h3>
+<p>표준 leave-one-out 벤치마크(MovieLens-20M)에서 SASRec, GRU4Rec, FMLP, Caser와 LSRM 두 변형을 비교했습니다. LSRM<sub>wide</sub>는 2층·1200차원(비임베딩 34.56M), LSRM<sub>deep</sub>은 48층·1200차원(0.83B)입니다.</p>
+<table>
+<tr><th>모델</th><th>HR@5</th><th>NDCG@5</th><th>HR@10</th><th>NDCG@10</th><th>HR@50</th></tr>
+<tr><td>SASRec (2층·64)</td><td>0.1463</td><td>0.093</td><td>0.2337</td><td>0.1212</td><td>0.5166</td></tr>
+<tr><td>GRU4Rec</td><td>0.1559</td><td>0.1007</td><td>0.2466</td><td>0.1281</td><td>0.5267</td></tr>
+<tr><td>LSRM<sub>wide</sub></td><td>0.0595</td><td>0.0384</td><td>0.0976</td><td>0.0506</td><td>0.2639</td></tr>
+<tr><td>LSRM<sub>deep</sub></td><td>0.2794</td><td>0.1827</td><td>0.3786</td><td>0.2319</td><td>0.6264</td></tr>
+</table>
+<p>LSRM<sub>deep</sub>은 HR@5, NDCG@5, NDCG@10에서 베이스라인의 거의 두 배입니다. 저자들은 "구조를 바꾸는 것보다 크기를 키우는 것이 더 큰 개선을 줄 수 있다"고 해석합니다. 반면 너비만 키운 LSRM<sub>wide</sub>는 오히려 SASRec보다 크게 나빴고, 저자들은 이를 Guo et al.의 임베딩 붕괴 현상과 연결합니다. 즉 스케일링은 임베딩이 아니라 트랜스포머의 비임베딩 파라미터를, 그것도 깊이 방향으로 늘릴 때 효과적이라는 메시지입니다. (4.4절의 "형태 영향이 약하다"는 결론과 긴장 관계가 있는데, 4.4절은 같은 파라미터 수 안에서의 변형이고 여기서는 2층으로 고정한 극단적 경우라는 차이가 있습니다.)</p>
+
+<h3>5.2 롱테일 아이템</h3>
+<p>아이템을 인기도 순으로 정렬해 같은 크기의 네 그룹(G1 가장 인기 ~ G4 가장 비인기)으로 나누고 층 수 2~48의 모델을 비교했습니다. 모든 그룹에서 큰 모델이 앞섰고, 인기도가 낮을수록 격차가 커졌습니다. G1에서 48층 모델은 2층 모델의 약 2배, G4에서는 약 3배 성능이었습니다. 저자들은 큰 모델의 few-shot 일반화 능력과 더 좋은 암기 능력 덕분에, 적은 학습 사례도 인기 아이템에 묻히지 않는다고 설명합니다.</p>
+
+<h3>5.3 콜드스타트 사용자</h3>
+<p>사용자의 20%를 학습에서 빼 신규 사용자로 두고, 이들의 최근 5~50개 상호작용만 입력으로 줘서 콜드스타트를 흉내 냈습니다. 모든 입력 길이에서 큰 모델이 우세했고, 특히 입력이 아주 짧을 때 격차가 컸습니다. 저자들은 큰 모델이 더 다양한 추천을 내 사용자 관심과 맞을 확률이 높다고 추정하고, 입력 길이 5인 그룹의 Coverage@10이 2층 0.1362, 48층 0.2046이라는 값을 근거로 제시합니다.</p>
+
+<h3>5.4 멀티 도메인 전이</h3>
+<p>Amazon의 혼합 시퀀스에서 목표 도메인의 다음 아이템을 예측하는 설정입니다. 테스트 셋을 두 종류로 나눴습니다. <i>Mix-domain</i>은 시퀀스 일부가 목표와 같은 도메인, <i>Diff-domain</i>은 시퀀스의 모든 아이템이 목표와 다른 도메인입니다(모델 학습은 동일하게 혼합 시퀀스로).</p>
+<p>절대 성능은 항상 Mix-domain이 높아, 완전히 다른 도메인으로 선호를 옮기는 것이 더 어려움을 확인했습니다. 그러나 2층 모델 대비 개선율로 보면, 모델이 커질수록 Diff-domain의 개선율이 Mix-domain보다 훨씬 크게 올라갔습니다. 큰 모델이 도메인 간 지식 전이에 특히 유리하다는 해석입니다. 정확한 개선율은 그림으로만 제시됩니다(논문 참조).</p>
+
+<h3>5.5 노이즈 강건성</h3>
+<p>테스트 시퀀스의 아이템을 같은 확률로 골라 삭제하거나 다른 아이템으로 바꾸는 교란을 줬습니다. 모든 모델이 성능 하락을 겪었지만, 큰 모델일수록 하락률이 작았습니다(구체 수치는 Fig. 8 참조). 저자들은 큰 모델이 입력 간 장거리 의존성을 잘 잡아 국소 교란에 덜 민감하다고 추정하며, 교란이 연속으로 여러 개 몰려 있으면 큰 모델도 크게 무너진다는 관찰을 그 방증으로 듭니다.</p>
+
+<h3>5.6 사용자 궤적 예측</h3>
+<p>다음 아이템 하나가 아니라 앞으로의 아이템 열(궤적)을 자기회귀로 생성합니다. 예측한 아이템을 입력에 붙여 다음을 다시 예측하는 방식이라, 길이가 길어질수록 오차가 누적됩니다. 평가는 NDCG에서 착안한 위치별 지표 TR@k를 씁니다.</p>
+<p>\[ \mathrm{TR@}k=\frac{1}{Z}\sum_{j=1}^{k}\frac{2^{\mathbb{I}(|S_f\cap S_p[:k]|)}-1}{\log_2(j+1)},\qquad Z=\sum_{j=1}^{k}\frac{1}{\log_2(j+1)} \]</p>
+<p>\(S_f\)는 실제 미래 궤적, \(S_p\)는 예측 궤적, \(k\)는 궤적 길이, \(\mathbb{I}(\cdot)\)는 지시 함수, \(Z\)는 정규화 상수입니다. 원문의 식 표기가 다소 모호하지만, 의도는 "앞쪽 위치일수록 가중치를 크게 주며 예측 궤적이 실제 궤적과 얼마나 겹치는가"를 재는 것입니다. 예측 길이 1(=다음 아이템 예측)~10에서, 작은 모델은 길이가 늘수록 성능이 첫 위치 대비 크게 떨어졌고 큰 모델은 훨씬 안정적이었습니다.</p>
+
+<h3>6. 결론</h3>
+<p>저자들은 희소성이라는 추천 고유의 특성에도 불구하고 스케일링 법칙이 성립하며, 10억 규모로 키우면 전통적 크기 모델 대비 크게 좋아지고, 작은 모델로 100배 큰 모델 성능을 예측할 수 있다고 정리합니다. 향후 과제로는 ① 사용자 상호작용 데이터 양을 늘려 데이터 부족을 해소하는 것, ② 대형 추천 모델을 위한 더 효율적이고 안정적인 최적화 방법 개발을 꼽습니다.</p>
+
+<h3>읽고 나서 짚어 볼 점</h3>
+<p>이 논문은 "추천도 키우면 된다"는 이후 흐름(HSTU 계열, 생성형 추천의 스케일링 연구)의 초기 근거 중 하나로 자주 인용됩니다. 다만 실무자 입장에서는 몇 가지를 감안해야 합니다. 비교 베이스라인이 모두 기본 크기라 "같은 계산 예산에서 어떤 구조가 나은가"는 답하지 않습니다. 법칙 적합은 MovieLens의 손실 기준이고, 추천 지표(NDCG)는 0.8B에서 둔화됐습니다. 그리고 최대 길이 50의 짧은 시퀀스·공개 데이터만 다뤘기 때문에, 수십억 아이템·긴 시퀀스·지연 제약이 있는 산업 환경으로 바로 옮기기는 어렵습니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>스케일링 법칙(Scaling law)</b>: 모델 크기·데이터 크기·계산량과 성능(주로 손실) 사이의 경험적 함수 관계입니다. 보통 멱법칙 꼴로 나타나며, 큰 모델에 자원을 투자할지 판단하는 근거가 됩니다.</li>
+<li><b>멱법칙(Power law)</b>: \(y\propto x^{-\alpha}\) 꼴의 관계로, 로그-로그 그래프에서 직선이 됩니다. 여기에 줄일 수 없는 손실 \(E\)를 더한 형태가 자주 쓰입니다.</li>
+<li><b>비임베딩 파라미터</b>: 아이템 임베딩 표를 제외한 트랜스포머 블록(어텐션·FFN·LayerNorm)의 파라미터입니다. 임베딩 크기는 아이템 수에 비례해 의미가 다르므로, 스케일링 분석은 보통 이것을 N으로 씁니다.</li>
+<li><b>Predictable scaling</b>: 작은 모델들의 성능 추세로 훨씬 큰 모델의 성능을 학습 전에 예측하는 것입니다. 대형 학습 실패 위험을 줄이는 도구로 GPT-4 보고서에서 강조됐습니다.</li>
+<li><b>데이터 제약 스케일링(Data-constrained scaling)</b>: 모델 크기에 비해 고유 데이터가 부족해 같은 데이터를 여러 번 반복해야 하는 상황의 스케일링입니다. 반복의 이득은 몇 에폭 뒤 급격히 줄어듭니다.</li>
+<li><b>Decoder-only / causal 트랜스포머</b>: 각 위치가 과거만 보도록 마스크한 트랜스포머로, GPT와 SASRec이 이 구조입니다. 다음 토큰(아이템) 예측에 자연스럽게 맞습니다.</li>
+<li><b>Pre-LayerNorm</b>: 서브층 입력에 LayerNorm을 먼저 적용하고 잔차를 더하는 방식입니다. 깊은 트랜스포머 학습을 안정시키는 표준 기법입니다.</li>
+<li><b>Adam→SGD 전환</b>: Adam은 초반 수렴이 빠르지만 일반화·최종 손실에서 SGD에 밀리는 경우가 있어, 학습 도중 옵티마이저를 바꾸는 전략(SWATS 등)이 제안돼 왔습니다.</li>
+<li><b>임베딩 붕괴(Embedding collapse)</b>: 임베딩 차원을 키워도 표현이 저차원 부분공간에 몰려 용량이 실제로 늘지 않는 현상입니다. 너비만 키운 모델이 성능이 나빠지는 이유로 거론됩니다.</li>
+<li><b>Leave-one-out 평가</b>: 사용자별 마지막 상호작용을 테스트, 그 직전을 검증으로 쓰는 시퀀셜 추천의 표준 분할입니다. 시간 누수 문제가 있다는 비판도 있습니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>[사실·객관식] 이 논문이 다룬 LSRM의 최대 크기와 그 구성은? (A) 24층·512차원, 75.5M (B) 48층·1200차원, 약 0.83B (C) 96층·2048차원, 약 5B (D) 2층·1200차원, 34.56M
+<details><summary>정답 보기</summary>(B). 비임베딩 파라미터 829,440,000개의 48층·1200차원·24헤드 모델이 최대입니다. (D)는 너비만 키운 LSRM<sub>wide</sub>입니다.</details></li>
+<li>[사실·서술형] 저자들이 큰 모델의 안정적 학습을 위해 도입한 두 학습 기법은 무엇인가요?
+<details><summary>정답 보기</summary>하위 층에 큰 dropout, 상위 층에 작은 dropout을 주는 layer-wise adaptive dropout, 그리고 Adam으로 수렴한 뒤 SGD로 바꾸는 switching optimizer 전략입니다. 24층 모델에서 둘 다 빼면 테스트 손실이 4.7182에서 4.7504로 올라갔습니다.</details></li>
+<li>[사실·객관식] MovieLens-20M에서 적합한 스케일링 지수 \(\alpha_N\)과, 비교 대상인 언어 모델의 값으로 맞는 것은? (A) 0.07 / 0.121 (B) 0.121 / 0.07 (C) 0.5 / 0.34 (D) 4.9 / 0.07
+<details><summary>정답 보기</summary>(B). 추천 쪽 \(\alpha_N=0.121\)이 언어 모델의 약 0.07보다 커, 데이터가 충분하다면 크기 증가에 따른 손실 감소가 더 빠를 수 있다는 해석입니다. 4.9는 \(E_N\)입니다.</details></li>
+<li>[원리·서술형] \(L(N)=E_N+(N_0/N)^{\alpha_N}\)에서 \(E_N\)은 무엇을 의미하며, N이 무한히 커지면 손실은 어떻게 되나요?
+<details><summary>정답 보기</summary>\(E_N\)은 모델을 아무리 키워도 남는 줄일 수 없는 손실로, 데이터 분포 자체의 엔트로피(본질적 불확실성)를 추정합니다. N→∞이면 두 번째 항이 0으로 가서 손실은 \(E_N\)(여기선 4.9)에 수렴합니다.</details></li>
+<li>[원리·서술형] 하위 층에 더 큰 dropout을 주는 근거는 무엇인가요?
+<details><summary>정답 보기</summary>하위 층은 원시 입력(아이템 임베딩)을 직접 다루며 비교적 단순한 처리를 하므로 과적합되기 쉽다고 보고 강하게 규제합니다. 상위 층은 하위 층의 의미 정보를 추상화하므로 정보 손실과 과소적합을 막기 위해 dropout을 작게 둡니다.</details></li>
+<li>[원리·객관식] 저자들이 아이템 ID를 BPE처럼 하위 단위로 토크나이즈하지 않은 이유는? (A) 계산량이 너무 커서 (B) ID가 플랫폼마다 고유해 플랫폼 간 옮길 수 있는 하위 단위가 없어서 (C) RecBole이 지원하지 않아서 (D) 시퀀스 길이 50을 넘지 않으려고
+<details><summary>정답 보기</summary>(B). 아이템 ID는 플랫폼에 종속적이어서 텍스트 토큰처럼 공유 가능한 단위를 얻기 어렵다는 것이 저자들의 설명입니다. 그래서 아이템 집합 자체를 어휘로 씁니다.</details></li>
+<li>[결과 해석·서술형] 75.5M 모델이 9.2M 데이터로 손실 6.1217에 도달한 반면 98.3K 모델은 18.5M 데이터가 필요했다는 결과는 무엇을 말하나요?
+<details><summary>정답 보기</summary>큰 모델이 데이터 효율적이라는 뜻입니다. 같은 손실을 내는 데 절반의 데이터로 충분했고, 같은 데이터 증가에서도 큰 모델의 개선 폭이 더 컸습니다. 데이터가 귀한 추천에서 모델 크기 투자가 데이터 부족을 일부 보완할 수 있다는 시사점입니다.</details></li>
+<li>[결과 해석·서술형] LSRM<sub>wide</sub>(2층·1200차원)가 기본 SASRec보다 크게 나빴던 결과를 어떻게 해석할 수 있나요? 4.4절의 "형태 영향은 약하다"는 결론과 모순인가요?
+<details><summary>정답 보기</summary>저자들은 너비만 키울 때의 임베딩 붕괴 현상과 연결합니다. 4.4절은 같은 파라미터 수 안에서 형태를 바꾼 실험이고 비교 대상도 정해진 크기들이었던 반면, LSRM<sub>wide</sub>는 2층으로 고정한 채 차원만 극단적으로 키운 경우라 조건이 다릅니다. 따라서 엄밀한 모순이라기보다 "적정 범위 안에서는 형태가 덜 중요하지만, 깊이를 극단적으로 줄이면 문제가 된다"로 읽는 것이 자연스럽고, 이 점은 논문에서 충분히 분리돼 분석되지 않았습니다.</details></li>
+<li>[비판·서술형] "LSRM<sub>deep</sub>이 SASRec보다 두 배 좋다"는 결과를 실무 의사결정 근거로 쓸 때 주의할 점을 두 가지 이상 드세요.
+<details><summary>정답 보기</summary>① 베이스라인이 모두 2층·64차원 기본 설정이라, 같은 계산·메모리 예산에서의 비교가 아닙니다. ② 추론 지연·서빙 비용 실측이 없어 0.83B 모델의 실제 배포 가능성을 판단할 수 없습니다. ③ 데이터셋이 공개 데이터 2개, 최대 길이 50의 짧은 시퀀스이고 온라인 실험이 없습니다. ④ leave-one-out 평가의 시간 누수 가능성, 0.8B 구간 NDCG 둔화도 고려해야 합니다.</details></li>
+<li>[적용·서술형] 여러분 회사의 시퀀셜 추천 모델을 키울지 결정하려 할 때, 이 논문의 방법론을 어떻게 활용할 수 있을까요?
+<details><summary>정답 보기</summary>예시 답: 크기가 다른 작은 모델 4~5개를 같은 데이터로 학습해 비임베딩 파라미터 대비 검증 손실을 멱법칙으로 적합하고, 목표 크기에서의 손실을 외삽해 투자 대비 이득을 추정합니다. 동시에 데이터 크기를 바꿔 \(\alpha_N\)이 데이터 희소성에 얼마나 민감한지 보고, 데이터 반복 에폭 수를 2~5 수준에서 점검합니다. 손실 개선이 실제 비즈니스 지표(NDCG, 롱테일 노출, 콜드스타트 성능)로 이어지는지 별도 확인하고, 서빙 지연 예산 안에 들어오는지(양자화, 증류 포함)를 함께 검토해야 합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#83</b> DNS-Rec: Data-aware Neural Architecture Search for Recommender Systems — 반대로 SASRec류 모델을 "얼마나 작게 줄일 수 있는가"를 묻는 짝.</li>
+<li><b>#205</b> Exploring Scaling Laws of CTR Model for Online Performance Improvement — CTR 모델 쪽의 스케일링 법칙과 온라인 성능 연결.</li>
+<li><b>#159</b> Scaling Generative Recommendations with Context Parallelism on Hierarchical Sequential Transducers — HSTU 기반 생성형 추천을 더 크게·길게 키우는 시스템 관점.</li>
+<li><b>#298</b> LONGER: Scaling Up Long Sequence Modeling in Industrial Recommenders — 이 논문이 다루지 못한 긴 시퀀스·산업 환경의 스케일업.</li>
+<li><b>#90</b> Understanding ID-Text Complementarity in Sequential Recommendation — 이 논문이 일부러 배제한 텍스트 정보와 ID의 상호보완성.</li>
+</ul>
+
+</main>
+</body>
+</html>
