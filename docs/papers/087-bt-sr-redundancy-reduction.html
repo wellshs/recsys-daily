@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Redundancy Reduction Approach for Controllable Sequential Recommendations</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-24</span></div>
+<h1>A Redundancy Reduction Approach for Controllable Sequential Recommendations</h1>
+<p class="meta">Veronika Ivanova (Yandex · Applied AI Institute), Marina Munkhoeva, Ivan Razvorotnev, Evgeny Frolov (Applied AI Institute · HSE University 등) · RecSys 2026 Long Papers 트랙 · 수상 없음</p>
+<div class="chips"><span>2026</span><span>Yandex</span><span>Long Papers</span><span>시퀀셜 추천</span><span>SASRec</span><span>Barlow Twins</span><span>비대조 자기지도학습</span><span>인기 편향·커버리지</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831830">10.1145/3773078.3831830</a> · arXiv: <a href="https://arxiv.org/abs/2609.23849v1">2609.23849</a> · PDF: <a href="https://arxiv.org/pdf/2609.23849v1">arXiv PDF</a> · 코드: <a href="https://github.com/Veronika-Ivanova/barlow_twins_sasrec">GitHub</a> · 읽기 예상 시간: 약 18분</p>
+<div class="callout">원문 메모: arXiv v1(2026-09) 전문을 바탕으로 썼습니다. 그림 1~4(버킷별 HR, AC 레이더 플롯, α 스윕 곡선, 두 운영 모드 비교)는 말로만 설명했고, 그림에만 있는 세부 수치는 "논문 참조"로 남겼습니다. 4.1절 본문은 데이터셋을 Behance로 적었지만 표에는 Beauty가 나옵니다. 이 페이지는 표를 따라 Beauty로 적었습니다.</div>
+
+<h2>3분 요약</h2>
+<h3>한 문장 핵심</h3>
+<p>SASRec의 다음 아이템 손실에 Barlow Twins 탈상관(decorrelation) 항을 보조 손실로 더하면 정확도가 오릅니다. 또 그 가중치 \(\alpha\) 하나로 헤드와 테일 아이템 사이에 정확도를 어떻게 나눌지 조절할 수 있다는 주장입니다.</p>
+<h3>풀려는 문제</h3>
+<p>시퀀셜 추천은 롱테일 분포 위에서 학습되기 때문에 인기 아이템이 노출을 독차지합니다. 그래서 상위 몇 개의 정확도와 카탈로그 커버리지가 서로 부딪힙니다. 대조학습(CL4SRec, DuoRec 등)으로 희소성을 보완하는 방법도 있지만, 음성 샘플링·배치 구성·증강 설계에 민감하고 오히려 헤드 쏠림을 강화할 수 있습니다. 저자들은 편향을 직접 고치는 대신, 표현 공간의 기하 구조를 바꾸면 노출 분포가 어떻게 달라지는지를 보고자 합니다.</p>
+<h3>방법의 핵심 아이디어</h3>
+<p>BT-SR은 \(L_{pred}+\alpha L_{BT}\)를 최적화합니다. 양성 쌍은 마스킹이나 크롭 같은 인공 변형으로 만들지 않고, "같은 다음 아이템으로 끝나는 서로 다른 사용자의 시퀀스"를 짝지어 만듭니다. 직관은 이렇습니다. 인기 아이템은 모든 사용자 표현이 공유하는 몇 개의 저차원 방향과 잘 정렬돼 있어 누구에게나 점수가 높게 나옵니다. 탈상관은 사용자 표현을 등방적(isotropic)으로 만들어 이 "공용 통로"를 약하게 합니다.</p>
+<h3>주요 결과</h3>
+<p>공개 데이터셋 5개(ML-1M, Yelp, Gowalla, Beauty, Kindle Store)에서 BT 항을 BCE·CE·SCE 세 손실 모두에 붙였고, 모든 조합에서 NDCG@10이 올랐습니다(예: ML-1M CE 0.0494→0.0583). 최종 BT-SR은 거의 모든 정확도 지표에서 최강 베이스라인을 넘었고, Kindle에서는 cov@10도 +13.9% 올랐습니다. 반면 ML-1M(cov@10 −12.5%)과 Beauty(cov@5 −29.2%)에서는 커버리지가 떨어졌습니다. 저자들이 만든 Alignment Concentration(AC) 지표는 세 데이터셋 모두에서 BT-SR이 가장 낮았습니다.</p>
+<h3>한계와 남는 질문</h3>
+<p>커버리지 효과의 방향이 데이터셋에 따라 바뀌어 "제어 가능"이라는 말이 늘 같은 쪽으로 작동하지는 않습니다. 인기 편향 보정 전용 기법과의 비교는 일부러 뺐습니다. 기하학적 분석도 증명이 아니라 직관 수준이고(\(\Sigma\approx I\)를 가정), 온라인 실험이나 Yandex 서비스 적용 결과는 없습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<h3>1. 서론 — 정확도와 노출의 줄다리기</h3>
+<p>저자들은 실제 시스템이 겪는 긴장을 세 가지로 정리합니다. 헤드 아이템에 맞춰진 표현 구조 때문에 커버리지가 줄어드는 문제, 정밀도와 다양성이라는 상충하는 목표, 그리고 여러 사용자가 공유하는 단기 의도와 개인의 장기 취향 사이의 긴장입니다. 대조학습은 정확도는 올려 주지만 음성 샘플과 큰 배치, 정교한 증강이 필요하고, 원하는 트레이드오프를 조절할 손잡이도 없습니다.</p>
+<p>그래서 이 논문은 음성 샘플이 필요 없는 비대조 중복 감소(redundancy reduction) 목적함수에 주목합니다. Barlow Twins, VICReg, whitening 계열이 여기에 속합니다. 기여는 세 가지입니다. (1) 중복 감소가 사용자·아이템 표현의 기하를 바꿔 헤드-테일 분포에 영향을 준다는 관점, (2) 강도 하나로 조절되는 단순한 구현체 BT-SR, (3) 인기 구간별로 공유 구조가 얼마나 쏠려 있는지 재는 AC 지표입니다. 효과의 방향이 데이터셋마다 다르다는 점도 처음부터 밝혀 둡니다.</p>
+
+<h3>2. 관련 연구</h3>
+<p>SASRec과 BERT4Rec 이후 Transformer는 시퀀셜 추천의 기본 백본이 됐습니다. 학습 목적으로는 음성 샘플을 쓰는 BCE, 전체 소프트맥스 CE, 그리고 큰 카탈로그를 위해 후보를 동적으로 샘플링하는 SCE(같은 연구 그룹의 RecSys '24 논문)가 있습니다. 손실 선택 자체가 인기 아이템에 그래디언트가 몰리는 정도를 바꾸므로, 저자들은 세 손실 모두에 BT를 붙여 효과를 분리합니다.</p>
+<p>자기지도 쪽에서는 CL4SRec이 크롭·재배열·마스킹 증강을 정리했고, DuoRec은 같은 타깃을 가진 시퀀스를 양성으로 묶는 target-aware 쌍을 제안했습니다. EC4SRec은 그래디언트 기반 설명으로 양성·음성을 고릅니다. 비대조 계열(BYOL, SimSiam, VICReg, Barlow Twins)은 비전에서 주로 연구됐고, 추천에서는 사전학습 후 미세조정하는 방식이 대부분이었습니다(CLUE, NCL-SR 등). 이 논문은 두 가지에서 다릅니다. BT를 별도 사전학습이 아니라 다음 아이템 학습 안의 정규화 항으로 넣고, 정확도보다 "기하가 어떻게 바뀌는가"를 분석하는 데 초점을 둡니다.</p>
+
+<h3>3.1 문제 설정</h3>
+<p>사용자 \(u\)의 이력은 시간순 아이템 시퀀스 \(S_u\)입니다. 최근 \(n\)개 아이템 \(s_u(t)\)를 Transformer \(f_\theta\)로 인코딩해 \(z_u(t)=f_\theta(s_u(t))\)를 얻고, 점수는 아이템 임베딩 \(e_i\)와의 내적 \(r_\theta(i,t)=e_i^\top z_u(t)\)입니다. 이 점수로 전체 카탈로그에 대한 분류 손실 \(L_{pred}\)를 정의합니다. 행렬분해와 같은 구조라, 표현의 기하가 곧 랭킹을 결정합니다.</p>
+
+<h3>3.2 지도형 증강 — 같은 목적지, 다른 경로</h3>
+<p>타깃 아이템 \(i_t^u\)로 끝나는 기준 시퀀스가 있으면, 학습 세트에서 마지막 아이템이 같은 다른 시퀀스 \(S_{u'}\)를 균등하게 하나 뽑아 양성 쌍으로 씁니다. 서로 다른 소비 경로가 같은 의도로 모인다면 표현도 비슷해야 한다는 생각입니다. 저자들은 마스킹, 크롭, 드롭아웃 같은 무작위 증강을 일부러 쓰지 않습니다. 이런 증강은 사용자 의도를 왜곡할 수 있고, 실제로 이들의 설정에서 성능을 떨어뜨렸으며, 추천 행동을 조절하는 데도 도움이 되지 않았다고 합니다.</p>
+
+<h3>3.3 Barlow Twins 정규화</h3>
+<p>원본 배치 \(Z^A\)와 짝 배치 \(Z^B\)를 ℓ2 정규화하고 배치 평균을 뺀 뒤, 차원 \(i,j\) 사이의 교차상관 행렬을 계산합니다.</p>
+\[ C_{ij}=\frac{1}{B}\sum_{b=1}^{B}\frac{Z^A_{b,i}Z^B_{b,j}}{\sqrt{\sum_{b'}(Z^A_{b',i})^2}\sqrt{\sum_{b'}(Z^B_{b',j})^2}} \]
+<p>여기서 \(B\)는 배치 크기, \(b\)는 샘플 인덱스, \(i,j\)는 임베딩 차원입니다. \(C_{ij}\)는 −1에서 1 사이 값입니다. 원래 Barlow Twins의 학습형 프로젝션 헤드 대신 파라미터가 없는 ℓ2 정규화를 썼는데, 실험해 보니 이쪽이 더 안정적이었다고 합니다. 손실은 다음과 같습니다.</p>
+\[ L_{BT}=\sum_{i}(1-C_{ii})^2+\lambda\sum_{i}\sum_{j\neq i}C_{ij}^2 \]
+<p>첫 항은 대각 원소를 1로 끌어올려 두 뷰가 차원별로 같은 값을 내게 합니다(불변성). 둘째 항은 비대각 원소를 0으로 눌러 차원끼리 정보가 겹치지 않게 합니다(중복 감소). \(\lambda\)는 두 항의 균형을 잡습니다. 전체 목적은 \(L_{total}=L_{pred}+\alpha L_{BT}\)이고, \(\alpha\)가 이 논문이 말하는 "제어 손잡이"입니다.</p>
+
+<h3>3.4 계산 복잡도</h3>
+<p>SASRec 한 배치의 비용은 \(O(B L^2 D + B L D^2)\)입니다(\(L\): 시퀀스 길이, \(D\): 차원). BT-SR은 두 뷰를 각각 forward하므로 백본 비용이 2배가 되고, 교차상관 행렬 계산에 \(O(BD^2)\)가 더 듭니다. 점근 복잡도는 그대로이고, 실제로는 상수배 정도 느려진다고 설명합니다.</p>
+
+<h3>3.5 탈상관과 인기 편향의 기하학</h3>
+<p>사용자 표현을 \(z_u=\mu+\varepsilon\)로 나눠 봅시다(\(\mu=\mathbb{E}[z_u]\)). 아이템 임베딩도 \(\mu\) 방향 성분 \(a_i\)와 그에 직교하는 \(r_i\)로 나누면 점수는 다음과 같습니다.</p>
+\[ s(z_u,i)=a_i\frac{z_u^\top\mu}{\lVert\mu\rVert}+z_u^\top r_i \]
+<p>첫 항은 아이템마다 다르지만 사용자와는 거의 무관한 "공통 가산점"입니다. 자주 타깃이 되는 인기 아이템은 더 자주 갱신되면서 공통 방향으로 수렴해 \(a_i\)가 커지고, 그 결과 많은 사용자에게 한꺼번에 유리해집니다. \(\mu\approx 0\)이어도 같은 일이 공분산 \(\Sigma_{z_u}\)의 상위 고유벡터 \(Q_m\)을 통해 일어날 수 있습니다. 그래서 아이템이 이 공유 부분공간에 얼마나 실려 있는지를 에너지 비율로 잽니다.</p>
+\[ g_i^{(m)}=\frac{\lVert Q_m^\top e_i\rVert^2}{\lVert e_i\rVert^2} \]
+<p>논문은 \(m=2\)로 고정합니다. 아이템을 인기 순으로 버킷에 나누고(\(b=1\)이 헤드), 버킷 평균 \(\bar g_b\)를 헤드 값으로 나눈 \(\tilde g_b\)를 구한 뒤 \(AC=\sum_{b>1}(1-\tilde g_b)\)로 요약합니다. AC가 클수록 공유 방향 정렬이 헤드에 쏠려 있다는 뜻이고, 0 근처면 평평하며, 음수면 오히려 비인기 버킷이 더 정렬돼 있다는 뜻입니다.</p>
+<p>탈상관이 \(\mathbb{E}[z_u]\approx 0\), \(\Sigma_{z_u}\approx I\)로 만든다면, 사용자 전체에 대한 점수 평균은 \(\mathbb{E}[z_u]^\top e_i\approx 0\)이고 분산은 \(e_i^\top\Sigma e_i\approx\lVert e_i\rVert^2\)가 됩니다. 즉 특정 방향이 모든 사용자에게 고르게 이득을 주는 경로가 사라지고, 점수는 사용자별 잔차 성분에 더 의존하게 됩니다. 이것이 저자들이 내세우는 메커니즘입니다. 다만 "줄어들 수 있다(may)"는 수준의 직관이지 정리는 아닙니다.</p>
+
+<h3>4. 실험 설정</h3>
+<p>데이터셋은 ML-1M, Yelp, Gowalla, Amazon Beauty, Kindle Store이고, 상호작용이 5회 미만인 사용자와 아이템은 제거했습니다. 분할은 global timepoint split(GTS)입니다. 전체 타임스탬프의 0.95 분위 시점을 기준으로 학습과 테스트를 나누고, 테스트 사용자의 마지막 상호작용은 테스트용, 그 직전은 검증용으로 씁니다. 지표는 샘플링 없이 전체 카탈로그에서 계산한 HR@K, NDCG@K(K=1, 5, 10)와, 상위 K에 한 번이라도 등장한 고유 아이템 비율인 cov@K입니다.</p>
+<p>Adam(lr 0.001)을 썼고, 최대 길이는 50입니다. \(\alpha\)와 \(\lambda\)는 0.05~0.5 범위의 그리드에서 검증 성능으로 고르고, 5회 반복 실행의 평균±표준편차와 paired t-test(p&lt;0.05)를 보고합니다. 베이스라인은 SASRec(BCE/CE/SCE), CL4SRec, DuoRec, EC4SRec, 그리고 Barlow Twins 사전학습 후 미세조정하는 BT-PT입니다. LLM 기반 모델은 ID 도메인에서 약하고, 공개 데이터셋을 외워 버렸을 수 있다는 이유로 제외했습니다.</p>
+
+<h3>5. 결과</h3>
+<p><b>표 1 — 손실 종류와 무관한 개선.</b> NDCG@10 기준으로 BT 항은 세 손실 모두에서 성능을 올렸습니다.</p>
+<table><tr><th>데이터셋</th><th>BCE→+BT</th><th>CE→+BT</th><th>SCE→+BT</th></tr>
+<tr><td>ML-1M</td><td>0.0443→0.0490</td><td>0.0494→0.0583</td><td>0.0503→0.0562</td></tr>
+<tr><td>Gowalla</td><td>0.0419→0.0434</td><td>0.0364→0.0481</td><td>0.0457→0.0483</td></tr>
+<tr><td>Kindle</td><td>0.0705→0.0733</td><td>0.0700→0.0746</td><td>0.0765→0.0796</td></tr></table>
+<p>데이터셋별 최적 손실은 Gowalla와 Kindle에서 SCE, 나머지에서 CE였습니다.</p>
+<p><b>표 2 — 전체 비교.</b> 아래 개선율은 최강 베이스라인 대비 상대 변화입니다. NDCG@10은 ML-1M +6.2%, Yelp +2.7%, Gowalla +5.7%, Beauty +4.8%, Kindle +4.1%였고, HR@1은 +4.6~+12.7%였습니다. 유일한 정확도 열세는 Yelp HR@10(0.0288 vs BCE 0.0292, −1.4%)입니다. 커버리지는 결과가 갈립니다. Kindle(cov@10 0.2673, +13.9%), Gowalla(+7.6%), Yelp(+9.5%)는 올랐지만, ML-1M(cov@10 −12.5%)과 Beauty(cov@5 −29.2%)는 내려갔습니다. 대조학습 베이스라인(CL4SRec, DuoRec, EC4SRec)은 ML-1M에서 cov@10이 0.13~0.16에 그쳐, SCE(0.3645)보다 훨씬 좁은 범위만 추천했습니다.</p>
+<p><b>5.1 인기 버킷별 분석.</b> 상호작용 수가 대략 1/3씩 되도록 아이템을 세 버킷으로 나눴습니다. BT-SR은 헤드 버킷 HR@1에서는 약간 밀리지만 중간·롱테일 버킷에서는 모든 베이스라인을 크게 앞섰습니다. HR@10에서는 헤드 버킷에서도 앞섰습니다(그림 1, 세부 수치는 논문 참조).</p>
+<p><b>5.2 AC 점수.</b> ML-1M, Yelp, Gowalla 세 곳 모두에서 BT-SR의 AC가 가장 낮았습니다. SASRec(CE/SCE)나 DuoRec보다 헤드-테일 정렬 프로파일이 평평하거나 아예 뒤집혔습니다. AC의 절댓값과 부호는 데이터셋과 손실에 따라 달랐지만, 순위는 안정적이었습니다. 저자들은 AC가 낮을수록 top-K의 헤드 비중이 줄고 롱테일 노출이 늘었다고 보고합니다.</p>
+<p><b>5.3 Ablation.</b> 증강 방식을 CL4SRec식 무작위 변형으로 바꾸거나 BT 대신 SimSiam을 쓰면 Yelp·Kindle에서 정확도가 떨어졌습니다. 예를 들어 Yelp NDCG@10은 0.0137(CL4SRec 증강), 0.0143(SimSiam), 0.0150(BT-SR)이었습니다. 본문은 아이템 기반 증강에서 최소 6%의 성능 하락이 있었다고 적었습니다.</p>
+<p>\(\alpha\)를 0~0.5로 바꿔 보면(그림 3), Yelp에서는 균형점보다 \(\alpha\)를 키울수록 cov@10이 꾸준히 오르고 HR@10은 조금만 줄었습니다. 버킷별로 보면 롱테일이 크게 이득을 보고 헤드는 약간 손해를 봤습니다. Gowalla와 Kindle도 비슷했습니다. 반면 ML-1M에서는 \(\alpha\)가 커질수록 hr@10과 cov@10이 함께 떨어지고 헤드만 좋아졌습니다. 저자들은 원인을 쌍 구성 방식에서 찾습니다. 인기 아이템일수록 같은 타깃으로 끝나는 쌍이 많이 생기고, ML-1M에는 타임스탬프 충돌까지 있어 특정 아이템이 시퀀스 끝에 더 자주 옵니다. 그래서 정규화가 이런 아이템에 끌려간다는 해석입니다. Beauty는 이력이 짧아 정규화가 손댈 여지 자체가 작았다고 봅니다. 그림 4는 Yelp에서 \(\alpha=0.1\)(헤드 지향, HR@1 높음)과 \(\alpha=0.4\)(테일 지향, 상위권에 덜 알려진 아이템 배치) 두 운영 모드가 모두 기준선보다 전체 정확도가 높다는 것을 보여 줍니다. 실무 권장값은 \(\alpha\approx0.2\sim0.4\)입니다.</p>
+
+<h3>6. 결론</h3>
+<p>탈상관은 정확도를 올리는 정규화 항인 동시에, 표현 기하가 추천 노출로 이어지는 경로를 들여다보는 도구라는 것이 결론입니다. 저자들은 이를 인기 편향을 무작정 줄이는 장치가 아니라 쏠림을 "조절"하는 장치로 봅니다. 향후 과제로는 어떤 기하 변화가 노출 변화의 원인인지 인과적으로 밝히는 것, 그리고 시퀀스 구조·타깃 쌍·손실과의 상호작용을 분석하는 것을 꼽습니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>Barlow Twins</b>: 같은 샘플의 두 뷰에서 나온 임베딩의 차원별 교차상관 행렬을 단위행렬에 가깝게 만드는 자기지도 목적함수. 음성 샘플 없이도 표현 붕괴를 막습니다.</li>
+<li><b>비대조 학습(Non-contrastive SSL)</b>: BYOL, SimSiam, VICReg처럼 "밀어낼 음성" 없이 양성 쌍과 정규화·구조적 비대칭만으로 학습하는 방식. 배치 크기나 음성 샘플링에 덜 민감합니다.</li>
+<li><b>표현 붕괴·이방성</b>: 임베딩이 소수 방향에 몰리는 현상. 모두가 비슷한 벡터가 되면 내적 점수가 공통 성분에 좌우됩니다. DuoRec이 다룬 "representation degeneration"과 같은 계열의 문제입니다.</li>
+<li><b>SASRec과 손실 3종</b>: 단방향 self-attention 시퀀셜 추천기. BCE(음성 1개 샘플), 전체 소프트맥스 CE, 샘플 후보로 소프트맥스를 근사하는 SCE 중 무엇으로 학습하느냐에 따라 성능과 인기 편향이 달라집니다.</li>
+<li><b>Target-aware 양성 쌍</b>: 다음 아이템이 같은 두 시퀀스를 양성으로 보는 방식. DuoRec에서 쓰였고, 레이블과 일관된 증강이라 의도 왜곡이 적습니다.</li>
+<li><b>Global Timepoint Split(GTS)</b>: 사용자별 마지막 항목이 아니라 전역 시점으로 학습·테스트를 자르는 분할. 미래 정보가 학습에 새는 것을 막습니다.</li>
+<li><b>Coverage@K</b>: 모든 사용자의 상위 K 추천에 한 번이라도 등장한 고유 아이템 수를 카탈로그 크기로 나눈 값. 집계 다양성(aggregate diversity)의 대표 지표입니다.</li>
+<li><b>공분산의 주성분·등방성</b>: \(\Sigma\)의 상위 고유벡터는 데이터가 가장 많이 퍼진 방향입니다. \(\Sigma\approx I\)이면 모든 방향의 분산이 같아 특정 방향이 특별하지 않습니다(등방적).</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실·객관식) BT-SR이 양성 쌍을 만드는 방식은? ① 시퀀스 랜덤 크롭 ② 아이템 마스킹 ③ 같은 다음 아이템으로 끝나는 다른 사용자의 시퀀스 ④ 드롭아웃 두 번
+<details><summary>정답 보기</summary>③. 학습 세트에서 마지막 아이템이 기준 시퀀스의 타깃과 같은 시퀀스를 균등하게 뽑아 짝짓습니다. 무작위 변형 증강은 의도적으로 쓰지 않았습니다.</details></li>
+<li>(사실) 원래 Barlow Twins의 학습형 프로젝션 헤드 대신 무엇을 썼고, 이유는 무엇인가요?
+<details><summary>정답 보기</summary>파라미터가 없는 ℓ2 정규화(와 배치 평균 빼기)를 썼습니다. 파라미터가 없고, 실험에서 더 안정적이었기 때문입니다.</details></li>
+<li>(사실·객관식) 이 논문이 비교 대상에서 제외한 것은? ① DuoRec ② BT-PT ③ LLM 기반 추천기 ④ SCE
+<details><summary>정답 보기</summary>③. ID 기반 도메인에서 성능이 약하고 추론 비용이 크며, 공개 데이터셋을 기억하고 있을 수 있어 타깃 누수가 우려된다는 이유입니다. 전용 인기 편향 보정 기법도 문제 설정이 다르다며 비교하지 않았습니다.</details></li>
+<li>(원리·서술) \(L_{BT}\)의 두 항은 각각 무엇을 강제하며, \(\lambda\)는 어떤 역할을 하나요?
+<details><summary>정답 보기</summary>\(\sum_i(1-C_{ii})^2\)는 대각 원소를 1로 만들어 두 뷰가 차원별로 같은 신호를 내게 합니다(불변성). \(\sum_{i\neq j}C_{ij}^2\)는 비대각 원소를 0으로 만들어 차원 간 중복을 없앱니다(탈상관). \(\lambda\)는 두 항의 상대 비중입니다.</details></li>
+<li>(원리·서술) 식 \(s=a_i\frac{z_u^\top\mu}{\lVert\mu\rVert}+z_u^\top r_i\)에서 첫 항이 인기 편향과 연결되는 이유는?
+<details><summary>정답 보기</summary>\(z_u^\top\mu\)는 사용자가 달라도 비슷한 값을 가지는 공통 스칼라라, 첫 항은 사실상 "아이템별 전역 가산점"입니다. 자주 타깃이 되는 인기 아이템은 학습 중 공통 방향으로 수렴해 \(a_i\)가 커지므로, 많은 사용자에게 동시에 높은 점수를 받습니다.</details></li>
+<li>(원리·객관식) AC 점수가 음수라는 것은 무엇을 뜻하나요? ① 헤드 쏠림이 매우 강함 ② 프로파일이 평평함 ③ 비인기 버킷이 헤드보다 공유 부분공간에 더 정렬됨 ④ 계산 오류
+<details><summary>정답 보기</summary>③. \(\tilde g_b&gt;1\)인 버킷이 있으면 \(1-\tilde g_b\)가 음수가 됩니다. 그 경우 인기 쏠림이 있더라도 정렬이 아닌 다른 요인(임베딩 노름, 노출 동역학 등)이 주도할 수 있다고 저자들은 해석합니다.</details></li>
+<li>(결과 해석) ML-1M에서 BT-SR은 NDCG@10을 올렸지만 cov@10은 −12.5%였고, \(\alpha\)를 키우면 오히려 헤드만 좋아졌습니다. 저자들의 설명은?
+<details><summary>정답 보기</summary>타깃 쌍 구성 때문에 자주 등장하는 아이템일수록 학습 쌍이 많이 생깁니다. ML-1M은 타임스탬프 충돌로 특정 아이템이 시퀀스 끝에 오는 경우가 더 많아, 정규화가 이런 헤드 종착 아이템 쪽으로 끌려갑니다. 그래서 \(\alpha\)가 커질수록 헤드 성능은 오르고 나머지 표현은 약해집니다.</details></li>
+<li>(결과 해석) 버킷 분석에서 "헤드 HR@1은 약간 밀리지만 HR@10은 헤드에서도 앞선다"는 결과는 실무적으로 어떤 의미인가요?
+<details><summary>정답 보기</summary>1위 자리는 인기 아이템에 조금 양보하지만, 상위 10개 안에서는 인기 아이템도 놓치지 않으면서 중간·롱테일 아이템을 위로 끌어올린다는 뜻입니다. 1위 정밀도가 중요한 지면(예: 단일 배너)이라면 작은 \(\alpha\)가, 리스트형 지면이라면 큰 \(\alpha\)가 맞을 수 있습니다.</details></li>
+<li>(비판·서술) "\(\alpha\)는 제어 손잡이"라는 주장의 약점은 무엇인가요?
+<details><summary>정답 보기</summary>손잡이를 돌렸을 때 효과의 방향이 데이터셋에 따라 다릅니다(Yelp는 커버리지 증가, ML-1M은 감소, Beauty는 효과 미미). 그래서 사전 실험 없이는 결과를 예측하기 어렵습니다. 기하 분석은 \(\Sigma\approx I\)라는 이상화에 기댄 직관이고, AC와 노출의 관계도 상관 수준입니다. 전용 debiasing 기법(예: 인기 보정 재랭킹)과 같은 커버리지에서 정확도를 비교하지 않아, "같은 노출 목표를 더 싸게 달성하는가"는 답하지 않습니다.</details></li>
+<li>(적용·서술) 여러분의 SASRec 계열 모델에 BT-SR을 도입한다면 무엇을 먼저 점검하겠습니까?
+<details><summary>정답 보기</summary>① 타깃 아이템별 시퀀스 수 분포. 헤드 타깃이 쌍을 독점하면 ML-1M처럼 역효과가 날 수 있으니 타깃별 쌍 샘플링 상한이나 역빈도 가중을 고려합니다. ② 타임스탬프 중복이나 배치 적재 같은 로그 특성. ③ 평균 이력 길이. 짧으면 효과가 작습니다. ④ 학습 비용 2배(두 번의 forward)를 감당할 수 있는지. ⑤ \(\alpha\) 스윕으로 hr@1·hr@10·cov@K와 버킷별 성능 곡선을 그려 지면 목적에 맞는 지점을 고르고, 가능하면 온라인 A/B로 검증합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#23</b> <a href="023-gsasrec-overconfidence-negative-sampling.html">gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling</a> — BCE 음성 샘플링이 SASRec에 주는 왜곡을 다룹니다. 이 논문이 손실 종류별로 효과를 나눠 본 배경입니다.</li>
+<li><b>#77</b> <a href="077-stdp-statistics-driven-pretraining.html">Beyond the Sequence: Statistics-driven Pre-training for Stabilizing Sequential Recommendation</a> — 보조 목적으로 시퀀셜 추천 표현을 안정화한다는 비슷한 문제의식입니다.</li>
+<li><b>#88</b> Covariance-Aware Newton-Schulz Orthogonalization for Noise-Robust Sequential Recommendation — 공분산과 직교화로 표현 기하를 다듬는 같은 계열의 RecSys 2026 논문입니다.</li>
+<li><b>#97</b> eSASRec: Enhancing Transformer-based Recommendations in a Modular Fashion — SASRec 개선 요소(손실 등)를 모듈 단위로 비교합니다.</li>
+<li><b>#341</b> Towards Unified Metrics for Accuracy and Diversity for Recommender Systems — 이 논문이 다룬 정확도-커버리지 트레이드오프를 하나의 지표로 평가하는 시각입니다.</li>
+</ul>
+
+</main>
+</body>
+</html>
