@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RecRec: Latent Interests Recursive Reasoning for Sequential Recommendation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-26</span></div>
+<h1>RecRec: Latent Interests Recursive Reasoning for Sequential Recommendation</h1>
+<p class="meta">Wenhao Deng, Junchen Fu, Hanwen Du, Alexandros Karatzoglou, Ioannis Arapakis, Hangjun Guo, Kaiwen Zheng, Yongxin Ni, Joemon M. Jose (University of Glasgow · Amazon · Telefónica 외) · RecSys 2026 Long Papers 트랙 · 수상 없음</p>
+<div class="chips"><span>2026</span><span>Amazon</span><span>Long Papers</span><span>시퀀셜 추천</span><span>잠재 추론</span><span>Recursive Reasoning</span><span>Multi-Interest</span><span>Test-time Compute</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3773078.3831821">10.1145/3773078.3831821</a> · arXiv: <a href="https://arxiv.org/abs/2607.12945v1">2607.12945v1</a> · PDF: <a href="https://arxiv.org/pdf/2607.12945v1">arXiv PDF</a> · 읽기 예상 시간: 약 15분</p>
+
+<h2>3분 요약</h2>
+<h3>한 문장 핵심</h3>
+<p>시퀀셜 추천에서 "생각하는 공간"과 "예측하는 공간"을 떼어 놓고, 예측도 벡터 하나가 아니라 잠재 관심사 \(R\)개로 하면, RL 없이 지도학습 두 단계만으로 기존 잠재 추론 추천기보다 좋아집니다. 학습 때보다 더 많이 추론해도 성능이 유지됩니다.</p>
+<h3>풀려는 문제</h3>
+<p>SASRec 같은 시퀀셜 추천기는 forward 한 번으로 사용자 벡터를 만들고 곧바로 점수를 냅니다. 최근 ReaRec·LARES가 "추론 스텝"을 덧붙여 성능을 올렸습니다. 하지만 두 방법 모두 추론 상태와 예측 상태가 같은 \(d\)차원 벡터 하나로 묶여 있습니다. 또 ReaRec은 학습 때 정한 스텝 수를 넘길 수 없고, LARES는 깊이를 바꾸려면 랜덤 스텝 학습과 RL(GRPO) 단계가 필요합니다.</p>
+<h3>방법의 핵심 아이디어</h3>
+<p>퍼즐 문제에서 쓰인 Tiny Recursion Model(TRM)의 "두 상태 + 공유 블록 + deep supervision" 구조를 추천에 옮깁니다. Context Compressor가 히스토리 hidden state를 잠재 관심사 \(\mathbf{M}\)(답안 상태)로 압축하고, Recursive Reasoner가 별도의 연습장 상태 \(\mathbf{S}\)에서 생각한 뒤 GRU 게이트로 \(\mathbf{M}\)을 조금씩 고칩니다. 라운드마다 상태를 끊고(detach) 손실을 거니, 블록이 "받은 상태를 더 낫게 만드는 법"을 배웁니다. 그래서 추론 스텝을 늘려도 망가지지 않습니다.</p>
+<h3>주요 결과</h3>
+<p>4개 데이터셋(S-Shop, V-Shop, MicroLens, Steam) 전체에서 최고 성능을 냈습니다. SASRec 백본 기준으로 가장 강한 추론형 베이스라인 대비 NDCG@10이 Steam +14.8%, MicroLens +9.3%, V-Shop +8.2%, S-Shop +4.3% 올랐습니다. 학습 깊이 \(N=9\)를 넘겨도 4개 중 3개 데이터셋에서 소폭 더 좋아졌습니다(S-Shop 최적 \(N=15\), V-Shop 12, Steam 16).</p>
+<h3>한계와 남는 질문</h3>
+<p>공개 데이터셋 오프라인 실험만 있고 온라인 검증이나 지연시간 측정은 없습니다. 추론 스텝마다 비용이 늘어나는데, 실제 서빙에서 감당할 만한지는 보고되지 않았습니다. MicroLens에서는 \(N\approx4\) 이후 성능이 떨어져, 언제 멈출지(halting)는 열린 문제로 남았습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론 — 세 공간이 섞여 있다는 진단</h3>
+<p>저자들은 추론형 시퀀셜 추천을 세 공간으로 나눠 봅니다. ① 사용자 행동 히스토리(시퀀스) 공간, ② 중간 추론 공간, ③ 예측에 쓰이는 잠재 공간입니다. ReaRec은 추론 토큰을 입력 시퀀스 뒤에 붙입니다. 즉 추론이 히스토리와 같은 공간에 삽니다. LARES는 공유 블록으로 \(L\)개 hidden state 전체를 반복해서 다듬습니다. 추론이 곧 시퀀스 정제입니다.</p>
+<p>두 방법 모두 마지막에는 예측이 \(d\)차원 벡터 하나로 수렴합니다. 반복 구조 연구들에서 이미 지적된 "예측 상태 병목"이 남는 것입니다. 깊이 조절도 문제입니다. ReaRec은 추론용 위치 임베딩을 정해진 스텝 수만큼만 만들어 두므로, 추론 때 그보다 많이 돌릴 수 없습니다. LARES는 가능하지만 학습 중 스텝 수를 무작위로 뽑고 RL 단계를 추가해야 합니다.</p>
+<p>RecRec의 제안은 이렇습니다. 추론 전용 상태 \(\mathbf{S}\)와 예측 전용 잠재 관심사 \(\mathbf{M}\)을 분리하고, 예측은 \(R\)개 벡터 집합으로 합니다. 학습은 두 단계 지도학습만 씁니다.</p>
+
+<h3>2. 관련 연구 — TRM이 무엇이길래</h3>
+<p>시퀀셜 추천 계보(GRU4Rec, Caser, SASRec, BERT4Rec)는 모두 "forward 한 번 → 사용자 표현 하나 → 점수"라는 공통 구조를 가집니다. 다중 관심사(multi-interest) 모델, LLM 기반 추천, 시맨틱 ID 생성형 검색은 각각 다른 방향에서 이 단일 벡터 구조를 완화해 왔습니다.</p>
+<p>추론 쪽에서는 CoT, Coconut(연속 hidden state로 추론), recurrent-depth 모델, Universal Transformer가 배경입니다. 직접적인 영감은 HRM과 그 후속인 TRM입니다. TRM은 공유 가중치 블록 하나로 두 상태를 번갈아 갱신합니다. 답안 상태 \(y\)는 출력으로 디코딩되고, 연습장 상태 \(z\)는 절대 디코딩되지 않습니다. 한 라운드에서 \(z\)를 \(n\)번 갱신하고 \(y\)를 한 번 갱신합니다. 앞쪽 \(T-1\) 라운드는 그래디언트 없이 돌리고 마지막만 역전파(1-step BPTT)합니다. 이를 \(K\)번의 detach된 deep supervision으로 반복합니다. RecRec에서 \(\mathbf{M}\)이 \(y\), \(\mathbf{S}\)가 \(z\)에 대응합니다.</p>
+
+<h3>3. 방법</h3>
+<h3>3.1 문제 정의</h3>
+<p>사용자 시퀀스 \(\mathbf{x}=(v_1,\dots,v_L)\)이 주어지면 다음 아이템 \(v_{L+1}\)을 맞히는 표준 설정입니다. 백본(SASRec 또는 BERT4Rec)은 hidden state \(\mathbf{H}\in\mathbb{R}^{L\times d}\)를 냅니다. 보통은 마지막 위치 \(\mathbf{h}_L\)만 쓰지만, RecRec은 \(\mathbf{H}\) 전체에서 \(R\)개 관심사를 뽑아 반복적으로 고칩니다. 매 스텝의 질문은 "지금 아는 것으로 이 관심사들을 어떻게 고쳐야 다음 행동을 더 잘 맞힐까?"입니다.</p>
+
+<h3>3.2 Context Compressor</h3>
+<p>학습 가능한 쿼리 \(R\)개가 \(\mathbf{H}\)에 cross-attention해 고정 크기 표현을 만듭니다(DETR·Perceiver류의 learned-query 설계). 입력은 한 번 LayerNorm한 \(\bar{\mathbf{H}}\)를 모든 레이어가 공유합니다. 쿼리를 \(\mathbf{Z}\)라 하면 한 레이어는 pre-norm 잔차 연산 세 개로 이뤄집니다.</p>
+\[ \mathbf{Z}\leftarrow \mathbf{Z}+\mathrm{CrossAttn}(\mathrm{LN}(\mathbf{Z}),\bar{\mathbf{H}},\bar{\mathbf{H}}),\quad \mathbf{Z}\leftarrow \mathbf{Z}+\mathrm{SelfAttn}(\mathrm{LN}(\mathbf{Z})),\quad \mathbf{M}_0=\mathbf{Z}+\mathrm{FFN}(\mathrm{LN}(\mathbf{Z})) \]
+<p>첫 식은 각 관심사가 히스토리에서 정보를 읽어 오는 단계, 둘째는 관심사끼리 정보를 나누는 단계, 셋째는 비선형 변환입니다. 관심사는 순서 없는 집합이므로 위치 인코딩도, causal mask도 쓰지 않습니다. 패딩 위치만 마스크합니다.</p>
+
+<h3>3.3 Recursive Reasoner</h3>
+<p>두 상태를 둡니다. \(\mathbf{M}\in\mathbb{R}^{R\times d}\)은 예측에 쓰이는 관심사이고 \(\mathbf{M}_0\)에서 출발합니다. \(\mathbf{S}\in\mathbb{R}^{R\times d}\)는 중간 추론 상태로, 예측에 직접 쓰이지 않습니다. \(\mathbf{S}\)는 매 라운드 고정된 랜덤 텐서 \(\mathbf{S}_0\)(truncated normal, 생성 시 한 번 뽑음)에서 시작합니다. 학습 가능하게 두지 않은 이유가 흥미롭습니다. 앞쪽 \(T-1\) 스텝은 그래디언트 없이 돌기 때문에 학습 가능한 \(\mathbf{S}_0\)는 어차피 그래디언트를 받지 못합니다.</p>
+<p>분리의 효과는 두 가지입니다. \(\mathbf{M}\)은 아이템 임베딩과 내적되므로 그 공간과 호환돼야 하지만, \(\mathbf{S}\)는 그런 제약 없이 자유롭게 변할 수 있습니다. 그리고 GRU 게이트가 \(\mathbf{S}\)의 결론 중 얼마만큼을 \(\mathbf{M}\)에 반영할지 조절합니다.</p>
+<p><b>Reasoner 블록.</b> pre-norm, bias 없는 multi-head attention, SwiGLU FFN으로 된 Transformer 블록 하나입니다. 추가 key-value 토큰 \(\mathbf{C}\)를 받을 수 있습니다.</p>
+\[ \mathbf{X}'=\mathbf{X}+\mathrm{Attn}\big(\mathrm{LN}_q(\mathbf{X}),[\mathrm{LN}_q(\mathbf{X});\mathrm{LN}_{kv}(\mathbf{C})]\big),\qquad \mathrm{Reasoner}(\mathbf{X},\mathbf{C})=\mathbf{X}'+\mathrm{FFN}(\mathrm{LN}_{ffn}(\mathbf{X}')) \]
+<p>\(\mathbf{X}\)는 갱신할 상태, \(\mathbf{C}\)는 참고할 외부 정보입니다. key-value 집합은 자기 자신과 \(\mathbf{C}\)를 이어 붙인 것입니다. 어텐션 출력 투영과 FFN 출력층을 0으로 초기화해 처음에는 항등 함수처럼 동작하게 했습니다. 압축기가 만든 표현을 망가뜨리지 않고 조금씩 수정하는 법부터 배우게 하려는 것입니다.</p>
+<p><b>한 추론 스텝.</b> 먼저 \(\mathbf{M}\)을 고정한 채 \(\mathbf{S}\)를 \(n\)번 갱신합니다.</p>
+\[ \mathbf{S}\leftarrow\mathrm{Reasoner}(\mathbf{S},[\mathbf{H};\mathbf{M}])\quad(n\text{회 반복}) \]
+<p>\(\mathbf{S}\)가 히스토리 전체와 현재 관심사를 함께 보면서 "지금 관심사 가설에 비춰 히스토리를 다시 읽는" 단계입니다. TRM은 여기서 입력을 이어 붙여 MLP에 넣었는데, RecRec은 어텐션으로 필요한 정보만 골라 읽게 바꿨습니다. 저자들이 기여로 강조하는 부분입니다. 다음으로 \(\mathbf{M}\)이 정제된 \(\mathbf{S}\)를 읽어 후보 \(\hat{\mathbf{M}}\)을 만들고, GRU가 이전 값과 섞습니다.</p>
+\[ \hat{\mathbf{M}}=\mathrm{Reasoner}(\mathbf{M},\mathbf{S}),\qquad \mathbf{M}\leftarrow\mathrm{GRU}(\hat{\mathbf{M}},\mathbf{M}_{prev}) \]
+<p>바로 덮어쓰면 스텝마다 크게 튈 수 있어서 Slot Attention처럼 GRU 게이트를 씁니다. 게이트 입력은 LayerNorm을 거치므로 표현 크기가 갱신 비율에 영향을 주지 않습니다. 같은 블록이 같은 파라미터로 두 역할을 하고, 입력만 다릅니다.</p>
+<p><b>Deep supervision.</b> \(K\)개 감독 라운드마다 손실을 걸고, 라운드 사이에 \(\mathbf{S}\)와 \(\mathbf{M}\)을 detach합니다. 각 라운드는 \(T\)개 추론 스텝을 돌지만 마지막 스텝만 역전파합니다. 그래서 학습 시 총 깊이는 \(K\times T\) 스텝이고, 각 스텝에 \(n\)번의 내부 패스가 들어 있습니다. 라운드끼리 긴 그래디언트 사슬로 얽히지 않으니, 모든 라운드가 "주어진 상태를 개선하라"는 같은 목표를 독립적으로 배웁니다. 추론 때 스텝을 더 붙여도 같은 동작을 반복할 수 있는 근거가 여기에 있습니다.</p>
+
+<h3>3.4 예측 — log-mean-exp 풀링</h3>
+<p>관심사 \(r\)마다 아이템 점수를 계산합니다.</p>
+\[ s_r(v)=\frac{\mathbf{m}_r^\top\mathbf{e}_v}{\tau},\quad r=1,\dots,R,\qquad s(v)=\log\frac{1}{R}\sum_{r=1}^{R}\exp s_r(v) \]
+<p>\(\mathbf{m}_r\)은 \(r\)번째 관심사, \(\mathbf{e}_v\)는 공유 임베딩 테이블의 아이템 벡터, \(\tau\)는 온도(실험에서 0.07)입니다. log-mean-exp는 부드러운 최댓값입니다. 가장 잘 맞는 관심사가 점수를 주도하지만, max와 달리 모든 관심사로 그래디언트가 흐릅니다.</p>
+
+<h3>3.5 학습과 추론</h3>
+<p><b>Stage 1.</b> 백본과 압축기를 처음부터 함께 학습합니다. Reasoner는 쓰지 않고 \(\mathbf{M}_0\)로 바로 예측해 전체 아이템 softmax cross-entropy를 겁니다. 여기에 관심사 붕괴를 막는 Interest Diversity Regularizer(IDR)를 더합니다.</p>
+\[ \mathcal{L}_1=-\log\hat{y}_{v^+}(\mathbf{M}_0)+\lambda_{IDR}\,\mathcal{L}_{IDR},\qquad \mathcal{L}_{IDR}=\frac{1}{R(R-1)}\sum_{r\neq r'}\hat{\mathbf{m}}_r^\top\hat{\mathbf{m}}_{r'} \]
+<p>\(\hat{y}_{v^+}\)는 정답 아이템의 softmax 확률이고, \(\hat{\mathbf{m}}_r\)은 L2 정규화된 관심사입니다. 즉 관심사끼리 평균 코사인 유사도를 낮춥니다. 모든 쿼리가 같은 \(\mathbf{H}\)를 보기 때문에, 규제가 없으면 같은 곳만 보다가 관심사 간 코사인이 0.8을 넘게 됩니다. IDR을 켜면 0.82–0.90이던 값이 데이터셋에 따라 0.14–0.75로 내려갑니다.</p>
+<p><b>Stage 2.</b> 백본은 eval 모드로 얼립니다. 압축기도 얼리지만 dropout은 켜 둬서 Reasoner 입력에 노이즈 규제를 줍니다. Reasoner만 처음부터 학습합니다. 라운드 \(k\)마다 \(\mathcal{L}_2^{(k)}=-\log\hat{y}_{v^+}(\mathbf{M}^{(k)})+\lambda_{IDR}\mathcal{L}_{IDR}(\mathbf{M}^{(k)})\)로 한 번씩 업데이트하고, 상태를 detach해 다음 라운드로 넘깁니다.</p>
+<p><b>추론.</b> \(N\)개 스텝을 돌립니다. 학습 때는 \(N=K\times T\)로 고정되지만 추론 때는 자유롭게 고를 수 있고, 학습 때보다 크게 잡아도 재학습이 필요 없습니다.</p>
+
+<h3>4. 실험</h3>
+<p><b>연구 질문.</b> RQ1: 두 상태 설계가 기존 추론형 방법을 이기는가? RQ2: deep supervision으로 추론 깊이를 학습 깊이 너머까지 늘릴 수 있는가? RQ3: 각 구성요소의 기여는?</p>
+<p><b>데이터셋.</b> 모두 5-core 필터를 거쳤고, 학습 구간 상호작용이 5개 미만인 사용자도 뺐습니다.</p>
+<ul>
+<li>S-Shop(소프트웨어 상품): 사용자 89,284, 아이템 15,552, 상호작용 384,741, 평균 길이 12.64</li>
+<li>V-Shop(비디오 게임 상품): 54,005 / 21,439 / 249,505, 평균 14.77</li>
+<li>MicroLens-100K(숏폼 클릭): 98,133 / 16,959 / 502,561, 평균 5.12</li>
+<li>Steam(게임 리뷰): 157,998 / 7,960 / 1,292,442, 평균 25.97</li>
+</ul>
+<p>쇼핑 두 개는 평점 3 초과만 긍정으로 남기고 공식 시간 분할을 씁니다. MicroLens와 Steam은 절대 시각이 없어서 사용자 시퀀스의 80%·90% 지점으로 학습/검증/테스트를 나눴습니다.</p>
+<p><b>베이스라인.</b> 비추론형 SASRec, BERT4Rec. 추론형으로 ReaRec의 두 변형 ERL(추론 상태 앙상블)·PRL(점진적 대조학습)을 각각 SASRec(S)·BERT4Rec(B) 백본으로, 그리고 LARES를 비교합니다. 모두 공식 코드를 썼습니다.</p>
+<p><b>설정.</b> 전체 아이템 랭킹으로 NDCG/Recall@10·20을 봅니다. 공정 비교를 위해 임베딩 256, 배치 2048, AdamW 1e-3, 검증 NDCG@10 기준 patience 10의 조기 종료, \(\tau=0.07\)을 공통으로 씁니다. RecRec은 \(R=8\), 압축기 1층·2헤드·FFN 512, \(\lambda_{IDR}\in\{0,0.01,0.05,0.1\}\) 튜닝입니다. Stage 2는 \(T=3,K=3,n=3\)으로 학습 깊이 \(N=9\)이고, Reasoner도 1층·2헤드·FFN 512입니다.</p>
+
+<h3>4.2 전체 성능 (RQ1)</h3>
+<p>공정성을 위해 추론 시 최적 \(N\)을 고르지 않고 학습 깊이 \(N=9\) 결과를 보고합니다. NDCG@10 핵심 행만 추리면 다음과 같습니다.</p>
+<table>
+<tr><th>방법</th><th>S-Shop</th><th>V-Shop</th><th>MicroLens</th><th>Steam</th></tr>
+<tr><td>SASRec</td><td>0.0737</td><td>0.0158</td><td>0.0428</td><td>0.0347</td></tr>
+<tr><td>PRL (S)</td><td>0.0818</td><td>0.0173</td><td>0.0453</td><td>0.0408</td></tr>
+<tr><td>LARES</td><td>0.0809</td><td>0.0182</td><td>0.0460</td><td>0.0419</td></tr>
+<tr><td>RecRec (B)</td><td>0.0833</td><td>0.0184</td><td>0.0481</td><td>0.0477</td></tr>
+<tr><td><b>RecRec (S)</b></td><td><b>0.0853</b></td><td><b>0.0197</b></td><td><b>0.0503</b></td><td><b>0.0481</b></td></tr>
+</table>
+<p>RecRec (S)는 NDCG@10·@20 기준 네 데이터셋 모두에서 통계적으로 유의하게(paired t-test, p&lt;0.05) 최고입니다. Recall은 조금 다릅니다. S-Shop에서는 Recall@10·20 모두 RecRec (B)가 더 높고, MicroLens에서도 Recall@10·20에는 유의성 표시가 없습니다. 저자들은 NDCG 상승폭이 Recall 상승폭 이상이라는 점에서 "후보군을 넓히기보다 정답을 위로 끌어올리는" 효과라고 해석합니다. 양방향 문맥을 쓰는 BERT4Rec 백본보다 SASRec 백본이 대체로 더 좋았다는 점도 짚습니다.</p>
+
+<h3>4.3 추론 깊이 (RQ2)</h3>
+<p>추론 시 \(N\)을 0~16으로 바꾸며 NDCG@20을 봤습니다. \(N=0\)(Stage 1 그대로)에서 \(N=1\)로 가는 순간 크게 뜁니다. S-Shop(SASRec)은 0.0966→0.103, Steam은 0.0496→0.058입니다. 이후는 수확 체감입니다. \(N=9\)를 넘겨도 S-Shop·V-Shop·Steam에서는 작게 더 오르며, 최적은 각각 15, 12, 16입니다(예: S-Shop 0.1058→0.1062, V-Shop 0.0248→0.0251). 반면 MicroLens는 \(N\approx4\)에서 포화한 뒤 떨어집니다. 평균 시퀀스 길이가 5.12로 가장 짧은 데이터셋이라는 점과 연결해 볼 만합니다(이 해석은 해설자의 추정입니다).</p>
+
+<h3>4.4 Ablation (RQ3)</h3>
+<p>S-Shop과 Steam(SASRec)에서 네 변형을 \(N=9\)로 비교했습니다.</p>
+<ul>
+<li><b>w/o Reasoner</b>(Stage 1만): 구성상 Stage 1 기준선과 같고, 크게 떨어집니다.</li>
+<li><b>w/o IDR</b>: 비슷한 수준까지 떨어집니다. 최종 \(\mathbf{M}\)의 관심사들이 거의 같은 방향으로 붕괴하기 때문입니다.</li>
+<li><b>Frozen S (\(n=0\))</b>: 중간 정도로 하락합니다. \(\mathbf{S}\)가 변하지 않으면 사실상 \(\mathbf{M}\)만 진화하는 구조가 되어 두 상태 설계의 이점이 사라집니다.</li>
+<li><b>w/o GRU gate</b>: 하락폭이 Frozen S보다 작습니다. 다만 S-Shop Recall@20은 오히려 0.2483으로 전체 모델(0.2432)보다 약간 높아, 게이트가 Recall 일부를 내주고 랭킹을 날카롭게 만든다고 해석합니다.</li>
+</ul>
+<p>IDR 분석에서는 IDR을 끄면 네 데이터셋 모두 코사인 0.8 이상의 "붕괴 구간"에 들어가고, 그만큼 성능 이득을 대부분 잃습니다. 관심사 개수 \(R\) 실험(NDCG@20)에서는 \(R=1\)이 모든 데이터셋에서 가장 나쁩니다. 단일 벡터 병목을 직접 보여 주는 결과입니다. 최적 \(R\)은 데이터셋마다 다릅니다. V-Shop·MicroLens는 4, Steam은 8, S-Shop은 16이 가장 좋았고, \(R=16\)은 V-Shop·MicroLens에서 오히려 나빠졌습니다. 기본값 \(R=8\)은 각 데이터셋 최적치의 5% 안에 들어갑니다.</p>
+
+<h3>5. 결론과 향후 과제</h3>
+<p>저자들은 이득의 원천을 두 가지 구조 선택으로 정리합니다. 추론 상태를 예측 상태에서 떼어 낸 것, 그리고 벡터 하나 대신 관심사 집합으로 예측한 것입니다. 둘 다 가볍고 백본에 무관하므로, "추론 상태의 구조"를 백본 개선과 독립된 설계 축으로 보자고 제안합니다. 향후 과제로는 쉬운 시퀀스에서 일찍 멈추는 학습형 halting(랭킹에는 정답이 하나가 아니라 설계가 까다로움), \(\mathbf{S}\)와 \(\mathbf{M}\)의 모양을 다르게 해 추론 상태에 더 많은 용량을 주는 것, 게이트·어텐션 동역학을 들여다보는 행동 분석을 듭니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>잠재 추론(latent reasoning)</b>: 텍스트 토큰을 생성하지 않고 연속 hidden state 공간에서 여러 번 계산을 반복해 답을 다듬는 방식입니다. Coconut이 대표적이고, 추천에서는 ReaRec이 처음 도입했습니다.</li>
+<li><b>ReaRec</b>: 백본의 마지막 hidden state를 다시 입력으로 넣어 여러 번 forward하는 추론형 시퀀셜 추천입니다. 추론용 위치 임베딩을 미리 정한 개수만큼 두기 때문에 학습 스텝 수 이상으로 늘릴 수 없습니다.</li>
+<li><b>LARES</b>: 공유 코어 블록을 시퀀스 전체 hidden state에 \(k\)번 반복 적용합니다. 자기지도 사전학습 뒤 GRPO 기반 RL로 후학습하는 3단계 파이프라인입니다.</li>
+<li><b>TRM(Tiny Recursion Model)</b>: 공유 블록 하나로 답안 상태 \(y\)와 연습장 상태 \(z\)를 번갈아 갱신하는 작은 재귀 모델입니다. 스도쿠·ARC-AGI 같은 조합 문제에서 강한 성능을 보였습니다.</li>
+<li><b>Deep supervision + detach</b>: 중간 라운드마다 손실을 걸고 라운드 사이 그래디언트를 끊습니다. 각 라운드가 독립적으로 "상태 개선기"가 되도록 학습시키는 장치입니다.</li>
+<li><b>1-step BPTT</b>: 여러 스텝을 펼치되 마지막 스텝에만 역전파해 메모리를 아끼는 학습법입니다. 앞 스텝들은 좋은 출발점을 준비하는 역할만 합니다.</li>
+<li><b>Learned-query cross-attention</b>: 학습 가능한 고정 개수 쿼리가 가변 길이 입력에 어텐션해 고정 크기 표현을 뽑는 구조입니다. DETR, Perceiver 계열에서 쓰입니다.</li>
+<li><b>Multi-interest 추천</b>: 사용자를 하나의 벡터가 아니라 여러 관심사 벡터로 표현하는 계열입니다(MIND, ComiRec 등). RecRec의 \(\mathbf{M}\)이 이 아이디어를 추론과 결합한 형태입니다.</li>
+<li><b>log-mean-exp(soft max)</b>: \(\log\frac1R\sum e^{x_r}\). 최댓값에 가깝게 동작하면서도 미분 가능해 모든 항에 그래디언트를 나눠 줍니다.</li>
+<li><b>GRU 게이트 갱신</b>: 새 후보와 이전 상태를 학습된 비율로 섞는 장치입니다. Slot Attention이 슬롯을 반복 갱신할 때 쓴 방식을 따왔습니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실·객관식) RecRec 실험에서 학습 시 총 추론 깊이 \(N\)은? ① 3 ② 6 ③ 9 ④ 16
+<details><summary>정답 보기</summary>③. \(T=3\) 스텝 × \(K=3\) 라운드 = 9이고, 각 스텝 안에 \(n=3\)번의 내부 패스가 있습니다. 16은 추론 시 sweep의 최댓값입니다.</details></li>
+<li>(사실·서술) Stage 2에서 학습되는 구성요소는 무엇이고, 무엇이 얼려지나요? 압축기의 특이한 점은?
+<details><summary>정답 보기</summary>Recursive Reasoner만 학습합니다. 백본은 eval 모드로, Context Compressor도 얼리지만 dropout은 켜 둡니다. 이 dropout이 Reasoner 입력에 대한 규제 역할을 합니다.</details></li>
+<li>(사실·객관식) IDR 없이 관심사들이 붕괴했을 때의 관심사 간 코사인 유사도 범위로 논문이 보고한 값은? ① 0.14–0.35 ② 0.5–0.6 ③ 0.82–0.90 ④ 0.99 이상
+<details><summary>정답 보기</summary>③. IDR을 켜면 0.14–0.75로 내려갑니다. 논문은 0.8 초과를 "붕괴 구간"으로 표시합니다.</details></li>
+<li>(원리·서술) \(\mathbf{S}_0\)를 학습 가능한 파라미터가 아니라 고정 랜덤 텐서로 둔 이유는?
+<details><summary>정답 보기</summary>각 라운드의 앞쪽 \(T-1\) 스텝이 그래디언트 없이 실행되므로, \(\mathbf{S}_0\)에서 손실까지 이어지는 그래디언트 경로가 없습니다. 학습 가능하게 둬도 업데이트되지 않습니다.</details></li>
+<li>(원리·서술) 학습 깊이보다 더 많은 스텝을 추론에 써도 성능이 유지될 수 있는 이유를 deep supervision과 detach로 설명하세요. ReaRec은 왜 그렇게 못 하나요?
+<details><summary>정답 보기</summary>라운드마다 상태를 끊고 손실을 걸기 때문에, 블록은 특정 라운드 위치에 맞춰진 함수가 아니라 "어떤 상태가 오든 더 낫게 고치는" 함수를 배웁니다. 그래서 스텝을 덧붙여도 같은 동작을 반복할 뿐입니다. ReaRec은 추론용 위치 임베딩을 정해진 개수만 두기 때문에 그 이상의 스텝에 쓸 임베딩이 없습니다.</details></li>
+<li>(원리·객관식) 최종 점수를 \(R\)개 관심사의 max가 아니라 log-mean-exp로 합치는 주된 이유는? ① 계산이 더 빠르다 ② 가장 잘 맞는 관심사가 주도하면서도 모든 관심사로 그래디언트가 흐른다 ③ 관심사 간 다양성을 직접 강제한다 ④ 온도 \(\tau\)가 필요 없어진다
+<details><summary>정답 보기</summary>②. hard max는 선택된 관심사 하나에만 그래디언트를 보내 나머지가 학습되지 않습니다. 다양성은 IDR이 담당합니다.</details></li>
+<li>(결과 해석·서술) \(R\) sweep에서 \(R=1\)이 모든 데이터셋에서 꼴찌였다는 결과는 논문의 어떤 주장을 뒷받침하나요? 최적 \(R\)이 데이터셋마다 달랐다는 점은 실무적으로 무엇을 뜻하나요?
+<details><summary>정답 보기</summary>예측 상태가 \(d\)차원 벡터 하나라는 "단일 벡터 병목"이 실제 한계라는 주장을 뒷받침합니다. 최적값은 V-Shop·MicroLens 4, Steam 8, S-Shop 16으로 달랐으므로 서비스마다 튜닝해야 합니다. 다만 기본값 8이 각 최적치의 5% 이내라 출발점으로는 무난합니다.</details></li>
+<li>(결과 해석·서술) MicroLens에서만 \(N\approx4\) 이후 성능이 떨어진 현상을 어떻게 해석할 수 있을까요?
+<details><summary>정답 보기</summary>논문은 원인을 단정하지 않고, 이득이 작고 일찍 포화한다는 사실만 보고합니다. 평균 시퀀스 길이가 5.12로 가장 짧아 다시 읽을 히스토리 정보가 적고, 과도한 반복이 관심사를 과하게 움직였을 가능성을 생각해 볼 수 있습니다. 이것이 저자들이 학습형 halting을 향후 과제로 꼽은 이유와도 연결됩니다.</details></li>
+<li>(비판·서술) 이 논문의 평가에서 실무 도입을 판단하기에 부족한 점을 두 가지 들어 보세요.
+<details><summary>정답 보기</summary>예: ① 추론 스텝마다 Transformer 블록을 \(n+1\)번 더 도는데, 지연시간·연산량 비교가 없습니다. ② 공개 데이터셋 4개의 오프라인 결과뿐이고 온라인 A/B가 없습니다. ③ 아이템 수가 1만~2만 규모로 작아 대규모 카탈로그에서의 거동을 알 수 없습니다. ④ 베이스라인과 같은 하이퍼파라미터를 고정해 공정성은 확보했지만, 각 방법이 최적 튜닝 상태인지는 알 수 없습니다.</details></li>
+<li>(적용·서술) 이미 SASRec 기반 후보 생성 모델을 운영하고 있다면, RecRec의 아이디어를 어떻게 단계적으로 도입해 볼 수 있을까요?
+<details><summary>정답 보기</summary>예시 답안: 1단계로 기존 백본 위에 Context Compressor(+IDR)와 log-mean-exp 예측만 붙여 multi-vector 효과를 먼저 확인합니다. 이는 Stage 1에 해당하고 추가 추론 비용이 작습니다. 2단계로 백본을 얼리고 Reasoner만 학습해 \(N\)을 1~3처럼 작게 서빙합니다. 논문에서 첫 스텝의 이득이 가장 컸으므로 비용 대비 효율이 좋습니다. ANN 검색에서는 관심사 \(R\)개로 각각 검색한 뒤 합치는 multi-interest 방식으로 붙일 수 있습니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#84</b> <a href="084-scaling-law-large-sequential-rec.html">Scaling Law of Large Sequential Recommendation Models</a> — 백본을 키우는 축의 스케일링입니다. RecRec은 백본 대신 추론 깊이라는 다른 축을 키웁니다.</li>
+<li><b>#66</b> <a href="066-gplan-spatiotemporal-intent-sequence.html">Generative Spatiotemporal Intent Sequence Recommendation via Implicit Reasoning in Amap</a> — 명시적 CoT를 잠재 토큰으로 증류하는 산업 사례입니다. 같은 "잠재 추론"을 LLM 쪽에서 접근합니다.</li>
+<li><b>#87</b> <a href="087-bt-sr-redundancy-reduction.html">A Redundancy Reduction Approach for Controllable Sequential Recommendations</a> — 표현 간 중복을 줄이는 정규화로, IDR과 문제의식이 닮았습니다.</li>
+<li><b>#179</b> PROMISE: Process Reward Models for Unlocking Test-Time Scaling Laws in Generative Recommendations — RecRec이 관련 연구로 인용한, 추천에서 테스트 시점 연산을 늘리는 또 다른 방향입니다.</li>
+<li><b>#122</b> R⁴ec: A Reasoning, Reflection, and Refinement Framework for Recommendation Systems — 반복적 정제를 LLM 기반 성찰로 푸는 접근입니다. 잠재 공간 추론과 비교해 볼 만합니다.</li>
+</ul>
+
+</main>
+</body>
+</html>
