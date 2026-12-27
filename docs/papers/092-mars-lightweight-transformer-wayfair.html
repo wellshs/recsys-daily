@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Lightweight Transformer for Next-Item Product Recommendation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-28</span></div>
+<h1>A Lightweight Transformer for Next-Item Product Recommendation</h1>
+<p class="meta">M. Jeffrey Mei, Cole Zuber, Yasaman Khazaeni (Wayfair LLC) · RecSys 2022 Industry 트랙(4쪽 발표 논문) · 수상 없음</p>
+<div class="chips"><span>2022</span><span>Wayfair</span><span>Industry</span><span>시퀀셜 추천</span><span>SASRec</span><span>임베딩 해석</span><span>데이터 희소성</span><span>오프라인 지표</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3523227.3547491">10.1145/3523227.3547491</a> · PDF: <a href="https://jeffreymei.github.io/papers/mei2022.pdf">저자 홈페이지 PDF</a> · 발표 슬라이드: <a href="https://jeffreymei.github.io/papers/RecSys_Slides.pdf">RecSys Slides</a> · arXiv: 없음 · 읽기 예상 시간: 약 9분</p>
+
+<h2>3분 요약</h2>
+<h3>한 문장 핵심</h3>
+<p>SASRec을 거의 그대로 가져온 가벼운 트랜스포머(MARS)도 실서비스에서 이길 수 있습니다. 다만 성패는 모델 구조보다 <b>아이템당 학습 데이터가 충분한지</b>, 그리고 <b>오프라인 지표가 실제 화면의 위치 효과를 반영하는지</b>에 달려 있었습니다.</p>
+<h3>풀려는 문제</h3>
+<p>가구·홈 커머스인 Wayfair에서는 고객 취향이 구매 여정 중간에 바뀝니다. 행렬 분해처럼 전체 열람 이력을 한 덩어리로 보는 방식은 최근 행동 변화에 늦게 반응합니다. 그래서 순서를 보는 모델이 필요했고, 실제로 배포해 보니 국가별 스토어마다 A/B 결과가 엇갈리는 문제가 새로 생겼습니다.</p>
+<h3>방법의 핵심 아이디어</h3>
+<p>입력은 고객이 본 아이템의 순서 목록 하나뿐입니다(중복 포함). 학습형 아이템 임베딩에 위치 임베딩을 더하고, BCE 손실과 시그모이드 출력을 씁니다. 가격·스타일 같은 속성은 넣지 않습니다. 함께 본 순서만으로도 임베딩이 이런 속성을 스스로 배우기 때문에 따로 넣을 필요가 없다는 게 저자들의 논리입니다.</p>
+<h3>주요 결과</h3>
+<p>첫 A/B 테스트는 전체로는 이겼지만, 스토어별 주문 전환율 변화(ΔCVR)는 WF_US +0.29%, WF_CA −2.87%, WF_UK −1.32%, WF_DE −1.68%였습니다. 미국 전문몰 세 곳은 +3.73~+5.99%로 크게 이겼습니다. 원인은 "아이템당 열람 고객 수" 부족이었습니다. 학습 기간을 UK 90일, CA·DE 180일로 늘리자 모든 스토어에서 ΔCVR이 플러스가 됐습니다. 또 위치별 주문률은 \(y \propto x^{-1.02}\)를 따랐고, 따라서 nDCG보다 MRR이 실제 성과를 더 잘 예측한다고 결론 내립니다.</p>
+<h3>한계와 남는 질문</h3>
+<p>4쪽짜리 산업 사례 보고라 오프라인 지표 수치표, 하이퍼파라미터, 베이스라인(대조군) 모델의 정체가 공개되지 않았습니다. 퍼널 단계·카테고리 임베딩도 "시도했다"고만 하고 효과는 밝히지 않습니다. 임베딩 해석도 UMAP 시각화에 의존한 정성 분석입니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론 — 왜 순서 모델이고, 무엇을 배웠나</h3>
+<p>Wayfair는 고객이 구매 여정의 각 단계에서 맞는 상품을 빨리 찾게 하고 싶어 합니다. 그런데 여정 도중 취향이 바뀌는 일이 흔합니다. 사이트에서 처음 본 디자인이나 소재가 마음에 들어 방향을 틀기도 합니다. 저자들은 기존 접근법들의 약점을 짧게 정리합니다. 행렬 분해는 언제 봤는지를 구분하지 않아 변화에 둔합니다. 마르코프 체인이나 RNN은 긴 의존성을 배우기 어렵습니다. LSTM은 학습을 병렬화하기 어려워 느립니다. 트랜스포머는 어텐션으로 긴 의존성을 잡으면서도 병렬화가 쉽고, SASRec이 이를 추천에 처음 들여왔습니다.</p>
+<p>이 논문의 MARS(Multi-headed Attention Recommender System)는 SASRec에서 출발합니다. 기여는 세 가지입니다. ① 이커머스에서 트랜스포머를 실제로 배포했고, 학습된 임베딩이 스타일·가격·기능·인기도를 연결한다는 것을 보였습니다. ② 학습 전에 수렴 가능성을 가늠하는 진단 지표로 "일정 기간 동안 아이템 하나를 본 고유 고객 수의 평균"을 제안했습니다. ③ 실제 효과를 추정하는 오프라인 지표로 recall·nDCG보다 MRR이 낫다는 것을 실측으로 보였습니다.</p>
+
+<h3>2. 모델 구조 — 거의 SASRec</h3>
+<p>구조는 SASRec을 대체로 따르되, 네거티브 샘플링 방식과 "이전에 본 아이템을 다시 보여 주는 것(resurfacing)"을 다루는 부분을 손봤다고 합니다. 구체적 변경 내용은 논문에 나오지 않습니다. 입력은 순서가 있는 열람 아이템 목록과 점수를 매길 후보 집합 두 가지뿐입니다. 후보를 전체 카탈로그로 둘 필요는 없습니다. 소파만 둘러보는 고객이면 소파만 후보로 놓고 순위를 매기면 됩니다.</p>
+<p>SASRec 방식의 입력 표현은 다음처럼 쓸 수 있습니다(SASRec 원 논문 기준 배경 설명).</p>
+\[ \mathbf{h}^{(0)}_t = \mathbf{M}_{s_t} + \mathbf{P}_t \]
+<p>여기서 \(s_t\)는 시퀀스 \(t\)번째에 본 아이템, \(\mathbf{M}\)은 학습형 아이템 임베딩 행렬, \(\mathbf{P}_t\)는 \(t\)번째 위치의 학습형 위치 임베딩입니다. 이 벡터들이 인과 마스크(미래를 보지 못하게 막는 마스크)를 쓴 셀프 어텐션 블록을 지나 \(\mathbf{F}_t\)가 됩니다. 후보 아이템 \(i\)의 점수는 \(r_{i,t} = \mathbf{F}_t^\top \mathbf{M}_i\)입니다. 학습은 정답 다음 아이템 \(o_t\)와 샘플링한 네거티브 \(j\)에 대한 이진 교차 엔트로피로 합니다.</p>
+\[ \mathcal{L} = -\sum_{t} \Big[ \log \sigma(r_{o_t,t}) + \sum_{j \notin S} \log\big(1-\sigma(r_{j,t})\big) \Big] \]
+<p>\(\sigma\)는 시그모이드, \(S\)는 사용자가 상호작용한 아이템 집합입니다. 논문에는 "BCE 손실과 시그모이드 최종 활성화"라고만 적혀 있어서, 정확한 네거티브 개수나 블록 수 같은 설정은 논문 참조로 남깁니다.</p>
+<p>저자들은 퍼널 단계(조회·장바구니·주문)와 카테고리(소파·침대·러그 등)를 위치 임베딩처럼 더하는 추가 임베딩도 실험했다고 밝힙니다. 다만 본문에 그 효과는 보고되지 않았습니다. 배포 모델의 "유일한 입력은 열람 아이템 목록"이라는 서술을 보면, 최종 모델은 단순한 형태로 남은 것으로 읽힙니다. 학습 데이터는 기본 30일치 고객 상호작용이었습니다.</p>
+
+<h3>3.1 결과 — 학습 데이터 품질이 A/B 결과를 갈랐다</h3>
+<p>Wayfair는 미국(WF_US), 캐나다(WF_CA), 영국(WF_UK), 독일(WF_DE) 스토어와 미국 전문몰 Joss&amp;Main(JM_US), AllModern(AM_US), Birch Lane(BL_US)을 운영합니다. 미국 시장이 전체 매출의 80%를 차지합니다. 30일치 데이터로 학습한 첫 A/B 테스트의 ΔCVR은 아래와 같습니다.</p>
+<table><tr><th>스토어</th><th>ΔCVR</th></tr>
+<tr><td>WF_US</td><td>+0.29%</td></tr>
+<tr><td>WF_CA</td><td>−2.87%</td></tr>
+<tr><td>WF_UK</td><td>−1.32%</td></tr>
+<tr><td>WF_DE</td><td>−1.68%</td></tr>
+<tr><td>AM_US / BL_US / JM_US</td><td>+5.99% / +3.73% / +5.45%</td></tr></table>
+<p>(전문몰 세 곳의 수치는 그림 막대 순서대로 읽은 값입니다. 정확한 대응은 원문 Fig. 1을 확인하세요.)</p>
+<p>저자들은 이 차이가 "아이템당 열람 고객 수"와 강하게 맞물린다는 것을 보였습니다. 기준선으로 WF_US 카테고리 분포의 25번째 백분위수, 즉 아이템당 약 34명을 잡았습니다. 이 기준을 맞추려면 UK는 90일, CA·DE는 180일치 고객 데이터가 필요했습니다. 학습 기간을 그렇게 늘려 다시 테스트하자 모든 스토어에서 ΔCVR이 양수가 됐습니다. 직관은 간단합니다. ID 임베딩은 그 아이템을 본 사람들의 행동으로만 학습됩니다. 아이템당 관측이 적으면 임베딩이 제대로 자리를 잡지 못합니다. 그래서 학습을 돌리기 전에 이 지표만 봐도 수렴 가능성을 미리 점칠 수 있습니다.</p>
+
+<h3>3.2 결과 — 오프라인 지표와 위치 효과</h3>
+<p>오프라인에서는 MRR, recall, nDCG를 비교했습니다. MARS가 일부 위치에서만 우세했기 때문에 세 지표의 결론이 서로 엇갈렸습니다. WF_CA가 대표 사례입니다. recall과 nDCG로 보면 상위 4개 위치에서는 지고 그 아래 위치에서는 모두 이겨서 전체적으로 괜찮아 보였습니다. 반면 MRR은 전체적으로 근소하게 진다고 나왔습니다. 실제 A/B 결과는 패배였습니다. 위치별 양상(상위 4개에서 지고 그 뒤로 이김)은 오프라인 분석과 똑같았습니다. 결국 문제는 상위 위치에 충분히 큰 가중치를 주지 않는 지표였습니다. recall은 위치 가중치가 아예 없고, nDCG의 기본 \(\log_2\) 할인은 실제보다 너무 완만합니다.</p>
+<p>그래서 페이지 위치별 실제 주문률을 로그-로그 그래프로 그려 기울기를 맞췄습니다. 결과는 단항식 \(y \propto x^{-1.02}\)였습니다. \(x\)는 화면상 위치, \(y\)는 그 위치의 주문률입니다. 다음 아이템 예측에서는 정답이 하나뿐입니다(관련도 1, 나머지 0). 그러면 정답이 \(x\)번째에 놓였을 때 평균 nDCG는 다음처럼 단순해집니다.</p>
+\[ \text{nDCG} = \frac{1}{N}\sum_{n=1}^{N} \frac{1}{\log_2(x_n+1)} \]
+<p>\(N\)은 평가 샘플 수, \(x_n\)은 \(n\)번째 샘플에서 정답의 순위입니다. 이 \(\log_2\) 할인을 실측한 할인으로 바꾸면 다음과 같습니다.</p>
+\[ \frac{1}{N}\sum_{n=1}^{N} \frac{1}{x_n^{1.02}} \approx \frac{1}{N}\sum_{n=1}^{N} \frac{1}{x_n} = \text{MRR} \]
+<p>지수가 1에 매우 가깝기 때문에, "실제 위치 효과를 반영한 nDCG"는 사실상 MRR과 같다는 것이 결론입니다. 실무적으로는 Wayfair 화면에서 주문 가능성이 순위에 거의 반비례해 떨어진다는 뜻입니다.</p>
+
+<h3>4.1 논의 — 임베딩이 배운 속성</h3>
+<p>WF_US 카탈로그 상위 1만 개 소파의 학습된 임베딩을 UMAP으로 2차원에 투영하고, 학습에 쓰지 않은 외부 속성(가격, 인기도, 스타일, 기능)으로 색을 칠해 봤습니다. 인기 상품끼리 모이는 군집이 보였고, 그 안에서 다시 스타일·기능별로 나뉘었습니다. 가장 뚜렷한 축은 기능이었습니다. 고객이 소파를 고를 때 리클라이닝인지, 변형형(convertible)인지를 크게 따진다는 뜻으로 해석됩니다. 흥미롭게도 변형형 소파는 일반 소파와 소파베드 사이의 중간 지대에 놓였습니다. 모델이 속성을 딱 떨어지는 범주가 아니라 연속적인 스펙트럼으로 배운다는 증거입니다. 소파베드를 찾던 고객은 변형형으로 만족할 수 있어도 리클라이너로는 만족하지 않는다는 식의 대체 관계가 공간에 그대로 담긴 셈입니다.</p>
+
+<h3>4.2 논의 — 한 고객이 본 아이템끼리의 유사도</h3>
+<p>고객의 취향이 열람한 아이템들 사이에서 일관된다고 가정하고, 한 고객 이력 안의 아이템 쌍과 무작위 아이템 쌍의 코사인 유사도를 비교했습니다. 같은 카테고리 안에서든 카테고리를 넘어서든, 같은 고객이 본 아이템끼리가 확실히 더 비슷했습니다. 임베딩을 지배하는 카테고리 신호를 제거하면 차이가 더 커졌습니다. 같은 카테고리 안의 유사성은 기능·소재 같은 물리적 속성을 공유하기 때문이라고 볼 수 있습니다. 반면 소파와 커피 테이블처럼 물리적 속성이 겹치지 않는 카테고리 간 유사성은 스타일이나 가성비 같은 무형의 속성을 공유한 결과로 해석됩니다. 저자들은 이를 크로스 카테고리 추천에 쓸 수 있다고 제안합니다. 예를 들어 소파를 산 고객에게 커피 테이블을 아직 보지 않았어도 어울리는 것을 먼저 추천하는 식입니다. 구체적인 유사도 수치는 그림으로만 제시되므로 논문 참조로 둡니다.</p>
+
+<h3>5. 결론</h3>
+<p>MARS는 단순한 입력만으로도 기능·스타일·가격·인기도를 암묵적으로 익혔고, 고객 이력 안팎의 아이템 관계를 잘 담았습니다. 실제 위치별 주문률로 nDCG의 할인율을 다시 추정해 보니 MRR이 이 이커머스 환경에 훨씬 맞는 오프라인 지표였습니다. 이 논문의 메시지는 새 아키텍처보다 실무 교훈에 가깝습니다. 데이터가 얇은 시장에서는 학습 기간부터 맞추고, 오프라인 지표는 실제 UI의 위치 효과에 맞게 고르라는 것입니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>SASRec</b>: Kang &amp; McAuley(2018)의 셀프 어텐션 기반 시퀀셜 추천 모델입니다. 인과 마스크를 쓴 트랜스포머 디코더로 다음 아이템을 예측하며, 이후 수많은 시퀀셜 추천 연구의 기본 베이스라인이 됐습니다.</li>
+<li><b>위치 임베딩(positional embedding)</b>: 어텐션은 순서를 모르기 때문에 각 위치에 학습형 벡터를 더해 순서 정보를 줍니다. MARS는 같은 방식으로 퍼널·카테고리 임베딩을 더하는 실험도 했습니다.</li>
+<li><b>BCE + 네거티브 샘플링</b>: 정답 아이템 점수는 올리고 샘플링한 비정답 아이템 점수는 내리는 이진 분류식 학습입니다. 전체 카탈로그 softmax보다 계산이 싸지만, 점수 보정(과신) 문제가 생길 수 있습니다.</li>
+<li><b>ΔCVR</b>: A/B 테스트에서 실험군의 전환율(여기서는 주문률)이 대조군보다 몇 % 변했는지를 나타냅니다.</li>
+<li><b>데이터 희소성(아이템당 고객 수)</b>: ID 임베딩은 그 아이템과의 상호작용으로만 학습되므로, 아이템당 관측 수가 적으면 임베딩이 잡음에 가깝게 남습니다. 콜드스타트 문제와 같은 뿌리입니다.</li>
+<li><b>Recall@K</b>: 정답이 상위 K 안에 들어갔는지만 봅니다. K 안에서의 순서는 무시합니다.</li>
+<li><b>nDCG</b>: 순위 \(x\)에 \(1/\log_2(x+1)\) 할인을 적용해 상위에 가중치를 주는 지표입니다. 할인 곡선이 완만해서 하위 순위도 꽤 점수를 받습니다.</li>
+<li><b>MRR</b>: 정답 순위의 역수 \(1/x\)를 평균한 지표입니다. 1위와 2위의 차이를 크게 봅니다.</li>
+<li><b>위치 편향(position bias)</b>: 같은 아이템이라도 화면 위쪽에 놓일수록 클릭·주문 확률이 높아지는 현상입니다. 오프라인 지표의 할인 함수는 이 편향을 흉내 내는 장치로 볼 수 있습니다.</li>
+<li><b>UMAP</b>: 고차원 벡터를 2~3차원으로 줄여 시각화하는 비선형 차원 축소 기법입니다. 군집 구조는 잘 보여 주지만 거리 자체를 정량적으로 해석하기는 어렵습니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실·객관식) MARS 배포 모델의 입력으로 논문이 명시한 것은? ① 아이템 텍스트+이미지 ② 열람 아이템 순서 목록과 점수 매길 후보 집합 ③ 가격·스타일 속성 ④ 사용자 인구통계
+<details><summary>정답 보기</summary>②. 유일한 입력은 중복을 포함한 열람 아이템 순서 목록이고, 후보 집합(예: 소파만)을 함께 받습니다. 가격·스타일은 넣지 않았는데도 임베딩이 이를 학습했다는 것이 핵심 주장입니다.</details></li>
+<li>(사실) 첫 A/B 테스트에서 ΔCVR이 음수였던 스토어 세 곳은?
+<details><summary>정답 보기</summary>WF_CA(−2.87%), WF_UK(−1.32%), WF_DE(−1.68%). WF_US는 +0.29%였고, 미국 전문몰들은 크게 이겼습니다.</details></li>
+<li>(사실) WF_US 25번째 백분위수 기준(아이템당 약 34명)을 맞추려면 UK와 CA·DE는 각각 며칠치 데이터가 필요했나?
+<details><summary>정답 보기</summary>UK 90일, CA·DE 180일입니다. 기본 학습 기간은 30일이었고, 늘린 뒤 재테스트에서는 모든 스토어가 플러스였습니다.</details></li>
+<li>(원리·서술) "아이템당 평균 열람 고객 수"가 학습 전 진단 지표로 쓸모 있는 이유를 ID 임베딩 학습 관점에서 설명하세요.
+<details><summary>정답 보기</summary>ID 임베딩은 그 아이템이 등장한 시퀀스에서만 그래디언트를 받습니다. 아이템을 본 고객이 적으면 임베딩이 다른 아이템과의 관계를 안정적으로 배우지 못하고 수렴하지 않습니다. 이 지표는 학습을 돌리지 않고 데이터만 세어서 구할 수 있으므로, 시장별로 필요한 학습 기간을 미리 정하는 데 쓸 수 있습니다.</details></li>
+<li>(원리) 정답이 하나뿐인 다음 아이템 예측에서 nDCG가 \(\frac{1}{N}\sum 1/\log_2(x+1)\)로 단순해지는 이유는?
+<details><summary>정답 보기</summary>관련도가 정답에만 1이고 나머지는 0이므로 DCG에는 정답 위치의 할인 항 하나만 남습니다. 이상적 DCG(IDCG)는 정답이 1위일 때의 \(1/\log_2 2 = 1\)이라서 정규화해도 값이 그대로입니다.</details></li>
+<li>(원리·객관식) 실측 할인 \(x^{-1.02}\)가 MRR로 이어지는 논리로 옳은 것은? ① 지수가 0에 가까워 recall과 같아짐 ② 지수가 1에 가까워 할인이 \(1/x\), 즉 역순위가 됨 ③ log 할인과 정확히 같음 ④ 지수가 2라서 제곱 역순위가 됨
+<details><summary>정답 보기</summary>②. \(1/x^{1.02} \approx 1/x\)이고, 이를 평균하면 MRR의 정의와 같습니다.</details></li>
+<li>(결과 해석·서술) WF_CA에서 recall/nDCG는 괜찮아 보였는데 MRR은 근소한 패배를 예측했고, 실제 A/B는 패배였습니다. 위치별 양상과 함께 이 불일치를 설명하세요.
+<details><summary>정답 보기</summary>MARS는 상위 4개 위치에서 지고 그 아래에서 이겼습니다. recall은 위치 가중치가 없고, nDCG의 log 할인은 하위 위치에도 상당한 가중치를 줍니다. 그래서 하위 위치의 승리가 상위 손실을 덮어 버렸습니다. 실제 주문률은 순위에 거의 반비례해 급격히 떨어지므로 상위 위치의 손실이 결과를 지배했고, 이 할인 곡선에 가까운 MRR만 그 결과를 맞혔습니다.</details></li>
+<li>(결과 해석) UMAP에서 변형형(convertible) 소파가 일반 소파와 소파베드 사이에 놓인 것은 무엇을 시사하나요?
+<details><summary>정답 보기</summary>모델이 기능 속성을 범주로 딱 나누지 않고 고객이 느끼는 대체 가능성의 연속선으로 배웠다는 뜻입니다. 소파베드를 찾는 고객은 변형형으로 만족할 수 있지만 리클라이너로는 아닐 수 있다는 행동 패턴이 반영된 것입니다.</details></li>
+<li>(비판) 이 논문의 실험 근거에서 약하다고 볼 수 있는 점 두 가지를 들고, 보완 방법을 제안하세요.
+<details><summary>정답 보기</summary>예: ① 대조군 모델과 오프라인 지표 수치가 공개되지 않아 MARS의 순수 효과를 가늠하기 어렵습니다. 대조군을 명시하고 지표별 수치표를 내면 보완됩니다. ② 임베딩 해석이 UMAP 시각화에 의존합니다. 임베딩으로 가격·기능을 예측하는 선형 프로브의 정확도 같은 정량 지표를 추가할 수 있습니다. ③ 데이터 기간 확장과 데이터 신선도(오래된 데이터의 취향 드리프트) 사이의 트레이드오프를 분석하지 않았습니다.</details></li>
+<li>(적용·서술) 당신의 서비스(예: 상단 1개 슬롯이 압도적인 홈 피드, 혹은 그리드 형태 검색 결과)에서 오프라인 지표의 할인 함수를 정하는 절차를 이 논문을 참고해 설계하세요.
+<details><summary>정답 보기</summary>노출 로그에서 위치별 클릭·전환율을 집계하고(가능하면 랜덤화 트래픽이나 위치 편향 보정을 거쳐), 로그-로그 혹은 다른 함수형으로 곡선을 맞춥니다. 그 곡선을 할인으로 쓰는 맞춤 nDCG를 정의한 뒤, 과거 A/B 결과와의 순위 일치도로 recall·nDCG·MRR·맞춤 지표 중 어느 것이 실제 결과를 가장 잘 예측하는지 검증합니다. 그리드 UI라면 1차원 순위가 아니라 행·열 위치별 할인이 필요할 수 있습니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#23</b> <a href="023-gsasrec-overconfidence-negative-sampling.html">gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling</a> — MARS가 그대로 쓴 SASRec식 BCE+네거티브 샘플링의 과신 문제를 다룹니다.</li>
+<li><b>#18</b> <a href="018-rec-denoiser-sequential.html">Denoising Self-Attentive Sequential Recommendation</a> — 같은 SASRec 계열에서 잡음 섞인 열람 시퀀스를 다루는 방법입니다.</li>
+<li><b>#75</b> <a href="075-transformers4rec.html">Transformers4Rec</a> — 같은 시기 산업계에서 나온 트랜스포머 시퀀셜/세션 추천 라이브러리 관점의 논문입니다.</li>
+<li><b>#46</b> <a href="046-generalized-position-based-model.html">Generalized Position-Based Model: Rethinking Position Weights in Ranking Off-Policy Evaluation</a> — 위치 가중치를 어떻게 정할지라는 3.2절의 질문을 OPE 쪽에서 깊게 다룹니다.</li>
+<li><b>#84</b> <a href="084-scaling-law-large-sequential-rec.html">Scaling Law of Large Sequential Recommendation Models</a> — "데이터 양이 성능을 좌우한다"는 이 논문의 교훈을 규모 법칙으로 체계화한 연구입니다.</li>
+</ul>
+</main>
+</body>
+</html>
