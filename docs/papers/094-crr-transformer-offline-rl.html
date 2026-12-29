@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrating Offline Reinforcement Learning with Transformers for Sequential Recommendation</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2026-12-30</span></div>
+<h1>Integrating Offline Reinforcement Learning with Transformers for Sequential Recommendation</h1>
+<p class="meta">Xumei Xi (Cornell University), Yuke Zhao, Quan Liu, Liwen Ouyang (Bloomberg), Yang Wu (Independent Researcher) · RecSys 2023 Late-Breaking Results(LBR) 트랙 · 수상 없음</p>
+<div class="chips"><span>2023</span><span>Bloomberg</span><span>LBR</span><span>시퀀셜 추천</span><span>오프라인 RL</span><span>Actor-Critic</span><span>CRR</span><span>DistilGPT2</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3604915.3610641">10.1145/3604915.3610641</a> · arXiv: <a href="https://arxiv.org/abs/2307.14450">2307.14450</a> · PDF: <a href="https://arxiv.org/pdf/2307.14450v1">arXiv PDF</a> · 읽기 예상 시간: 약 12분</p>
+
+<h2>3분 요약</h2>
+<h3>한 문장 핵심</h3>
+<p>사전학습 트랜스포머(DistilGPT2)로 다음 아이템 예측을 먼저 학습하고, 그 정책을 초기값 삼아 오프라인 RL 알고리즘 CRR로 이어서 학습하면, 지도학습만 한 시퀀셜 추천보다 더 좋고 더 안정적인 추천 정책이 나옵니다.</p>
+<h3>풀려는 문제</h3>
+<p>Caser·SASRec 같은 시퀀셜 추천은 "다음에 뭘 볼까"만 맞히는 지도학습입니다. 그래서 지금의 추천이 뒤따르는 행동에 미치는 영향, 즉 장기 보상을 고려하지 않습니다. RL은 이 부분을 다룰 수 있지만, 실서비스에서 온라인으로 탐색하면 위험하고, 믿을 만한 시뮬레이터를 만드는 것도 어렵습니다. 저자들은 로그만으로 학습하는 완전 오프라인 RL을 택합니다.</p>
+<h3>방법의 핵심 아이디어</h3>
+<p>두 단계로 학습합니다. 1단계에서는 아이템을 단어처럼 보고 DistilGPT2로 다음 아이템을 cross-entropy로 학습합니다. 2단계에서는 이 정책을 actor 초기값으로 두고, LSTM critic과 함께 CRR(Critic Regularized Regression)로 학습합니다. CRR은 데이터에 있는 행동만 "advantage가 클수록 더 크게" 따라 하도록 가중치를 주는 방식입니다. 그래서 데이터 밖 행동을 과대평가하는 오프라인 RL의 고질적 문제를 피합니다. 1단계가 RL의 출발점을 잡아 주고, 2단계가 근시안적인 정책을 장기 보상 쪽으로 다듬습니다.</p>
+<h3>주요 결과</h3>
+<p>MovieLens 25M에서 전체 후보 기준 HR@10이 SASRec 0.0270 → Transformer-only 0.1303 → CRR-Transformer 0.1840으로 올랐고, NDCG@10은 0.0131 → 0.0676 → 0.1019였습니다. Yoochoose 구매 예측 HR@10은 SASRec 0.1948, Transformer-only 0.2274, CRR-Transformer 0.2559였습니다. 사전학습 없이 RL만 돌린 CRR-only는 두 데이터셋 모두에서 CRR-Transformer보다 낮았습니다. 표준편차도 RL 단계 뒤에 더 작아졌습니다.</p>
+<h3>한계와 남는 질문</h3>
+<p>평가는 로그의 "다음 정답 아이템을 맞히는가"라는 정적 지표뿐입니다. 장기 보상이 실제로 늘었는지는 측정하지 않았습니다. 베이스라인 SASRec의 임베딩 차원이 50~64로 DistilGPT2(768)보다 훨씬 작아, 개선 폭에는 모델 크기 차이도 섞여 있습니다. 온라인 A/B 결과는 없습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론 — 왜 지도학습만으로는 부족한가</h3>
+<p>행렬분해는 상호작용의 순서를 무시하고, CNN·RNN 기반 시퀀셜 모델은 순서를 보지만 여전히 지도학습입니다. 저자들의 문제의식은 "추천은 사용자와 시스템이 주고받는 상호작용이며, 지금의 추천이 이후 상태를 바꾼다"는 점입니다. 지도학습은 이 동역학을 모델링하지 않아 단기적으로만 최적인 결정을 내리기 쉽습니다.</p>
+<p>RL은 누적 보상을 최대화하므로 이 점에서 더 맞는 틀입니다. 다만 게임과 달리 추천에서는 학습 중인 정책을 사용자에게 내보내며 시행착오를 하면 매출 손실 위험이 있고, 로그로 현실적인 시뮬레이터를 만드는 것도 쉽지 않습니다. 그래서 이미 쌓인 로그만으로 학습하는 <b>오프라인 RL</b>을 고릅니다. 기여는 세 가지입니다. ① CRR 기반의 완전 오프라인 RL 추천 프레임워크, ② 트랜스포머(DistilGPT2)를 오프라인 RL과 결합(저자들은 추천 분야에서 처음이라고 주장), ③ 지도학습 → RL의 2단계 학습 전략.</p>
+
+<h3>2. 관련 연구</h3>
+<p>비-RL 쪽으로는 콘텐츠 기반 필터링, 협업 필터링(행렬분해와 그 딥러닝 확장), 컨텍스추얼 밴딧(톰슨 샘플링, UCB)을 정리합니다. RL 쪽으로는 모델 기반과 모델 프리로 나누고, 모델 프리를 다시 가치 기반(DQN 계열), 정책 기반(DDPG), actor-critic으로 분류합니다. RL 관점의 이점은 두 가지로 정리됩니다. 지금의 추천이 미래 추천에 영향을 준다는 점(3부작 영화 중 1편을 좋아하면 나머지에 대한 선호도 올라감)과, 즉각 보상이 아닌 장기 보상을 겨냥한다는 점입니다.</p>
+
+<h3>3. 사전 지식 — MDP, 오프라인 RL, CRR</h3>
+<p><b>MDP 정식화.</b> 추천 문제를 \((\mathcal{S}, \mathcal{A}, r, P, \mu_0, \gamma)\)로 둡니다. 사용자가 환경, 추천기가 에이전트입니다. 행동 \(a\)는 추천할 아이템 하나, 보상 \(r\)은 평점이나 클릭·구매입니다. 상태는 사용자가 <b>긍정 반응한 최근 \(\ell\)개 아이템</b>으로 정합니다. 그래서 상태 전이는 다음처럼 결정적입니다.</p>
+\[ s_{t+1} = \begin{cases} (s_t^2, \dots, s_t^\ell, a_t), & r(s_t, a_t) > 0 \\ s_t, & \text{otherwise} \end{cases} \]
+<p>긍정 반응이면 가장 오래된 아이템을 밀어내고 방금 추천한 아이템을 끝에 붙이며, 부정 반응이면 상태가 그대로 남습니다. 가치 함수와 Q 함수는 보통처럼 정의합니다.</p>
+\[ V^\pi(s) = \mathbb{E}_\pi\Big[\sum_{t=0}^{\infty} \gamma^t r(s_t, a_t) \,\Big|\, s_0 = s\Big], \quad A^\pi(s,a) = Q^\pi(s,a) - V^\pi(s) \]
+<p>\(\gamma \in (0,1)\)는 할인율로, 작을수록 근시안적이고 1에 가까울수록 먼 미래 보상까지 봅니다. advantage \(A^\pi\)가 양수면 그 행동이 현재 정책의 평균보다 낫다는 뜻입니다.</p>
+<p><b>오프라인 RL의 핵심 난제: 분포 이동.</b> 데이터 \(\mathcal{D}\)는 어떤 행동 정책 \(\pi_\beta\)가 모은 것이고, 추가 탐색은 할 수 없습니다. 표준 actor-critic은 critic을 TD 학습으로, actor를 critic의 Q를 최대화하는 쪽으로 업데이트합니다. 그런데 학습 중인 정책이 데이터에 거의 없는 행동을 고르면 critic은 그 행동의 Q를 근거 없이 외삽하고, actor는 그 과대평가를 쫓아갑니다. 이를 막기 위한 방법으로 중요도 샘플링(분산이 큼), BEAR 같은 정책 제약, KL 정규화, Q 앙상블의 불확실성 패널티 등이 소개됩니다.</p>
+<p><b>CRR.</b> 저자들이 고른 CRR은 actor 업데이트를 "가중 최대우도"로 바꿉니다.</p>
+\[ \phi_{k+1} \leftarrow \arg\max_\phi \; \mathbb{E}_{(s,a)\sim\mathcal{D}}\Big[\exp\big(\hat{A}_k(s,a)/\beta\big)\,\log \pi_\phi(a \mid s)\Big] \]
+<p>데이터에 실제로 있는 \((s,a)\) 쌍에 대해서만 로그우도를 키우되, advantage 추정값 \(\hat{A}\)가 클수록 더 큰 가중치를 줍니다. \(\beta\)는 필터의 세기입니다. 가중치가 항상 1이면 그냥 행동 복제(behavior cloning)이고, CRR은 그보다 덜 보수적이어서 행동 정책이 한 좋은 행동과 나쁜 행동을 가려 따라 합니다. 여러 정책이 섞여 쌓인 추천 로그에 잘 맞는 성질입니다. 이 업데이트는 KL 제약 \(D_{\mathrm{KL}}(\pi_\phi \,\|\, \pi_\beta)\)이 걸린 정책 개선 문제의 닫힌 해와 같아서, 정책이 행동 정책에서 크게 벗어나지 않게 막는 효과가 있습니다. 필터 함수로는 이진 필터 \(\mathbb{1}[\hat{A}>0]\)과 지수 필터가 있는데, 샘플을 너무 많이 버리지 않도록 부드러운 지수 필터를 씁니다. advantage는 현재 정책에서 \(m\)개 행동을 뽑아 평균을 기준선으로 씁니다.</p>
+\[ \hat{A}_k(s,a) = Q_{\theta_k}(s,a) - \frac{1}{m}\sum_{j=1}^{m} Q_{\theta_k}(s, a_j), \quad a_j \sim \pi_{\phi_k}(\cdot \mid s) \]
+<p><b>왜 트랜스포머인가.</b> RNN은 긴 시퀀스에서 기울기 소실이 있고 병렬화가 어렵습니다. 트랜스포머는 self-attention으로 먼 과거 정보를 직접 참조하고 학습을 병렬화할 수 있습니다. 여기서는 GPT-2 최소 모델을 지식 증류로 줄인 DistilGPT2(약 8,200만 파라미터)를 씁니다. Decision Transformer처럼 RL과 트랜스포머를 잇는 선행 연구가 있지만 추천 문제를 다루지는 않았다고 구분합니다.</p>
+
+<h3>4. 제안 방법 — CRR-Transformer</h3>
+<p><b>1단계(지도학습).</b> 아이템 하나를 단어, 사용자의 아이템 시퀀스를 문장으로 봅니다. 정책망은 상태(최근 \(\ell\)개 아이템)를 받아 DistilGPT2와 MLP를 거쳐 전체 아이템 위의 확률분포 \(p(s)\)를 냅니다. 손실은 정답 아이템 \(a\)에 대한 cross-entropy \(-\log p_a\)이며, 보상이 양수인 샘플만 씁니다. 이렇게 얻은 정책 \(\bar{\pi}\)는 바로 다음 하나만 맞히려는 "순진한 행동 복제"라 장기 이득을 고려하지 못합니다.</p>
+<p><b>2단계(오프라인 RL).</b> actor를 \(\bar{\pi}\)로 초기화하고, critic \(Q_\theta\)는 무작위로 초기화합니다. critic은 actor와 비슷한 구조이지만 트랜스포머 대신 2층 LSTM을 쓰며, 상태-행동 쌍을 받아 Q를 냅니다(각주에 따르면 critic에 트랜스포머를 써도 성능은 비슷). 1단계에서 학습한 아이템 임베딩은 꺼내서 고정합니다. 임베딩까지 업데이트해도 수렴에 도움이 되지 않았다고 합니다. 매 반복마다 배치를 뽑아 advantage를 계산하고, actor는 위 CRR 목적으로, critic은 타깃 네트워크를 이용한 TD 오차 제곱으로 업데이트합니다.</p>
+\[ \mathcal{L}_{\text{critic}} = \frac{1}{b}\sum_j \Big[Q_\theta(s_j,a_j) - \big(r_j + \gamma\,\mathbb{E}_{a\sim\pi_{\phi'}(s'_j)} Q_{\theta'}(s'_j,a)\big)\Big]^2 \]
+<p>\(\phi', \theta'\)는 타깃 네트워크이고, \(\phi' \leftarrow \tau\phi + (1-\tau)\phi'\)처럼 천천히 따라오게(soft update) 합니다. 각주에 따르면 1단계 없이 RL만 하면 초기에 수렴이 느리거나 불안정했다고 합니다. 이것이 2단계 설계의 근거입니다.</p>
+
+<h3>5. 실험</h3>
+<p><b>데이터셋.</b> MovieLens 25M(레코드 약 2,500만, 아이템 62,423개, 0.5~5.0 평점)과 Yoochoose(레코드 1,177,769, 아이템 52,739개, 클릭·구매 이벤트)입니다. ML-25M에서는 같은 사용자의 같은 타임스탬프 레코드가 "한 번에 하나 추천"이라는 가정에 어긋나므로 지웠습니다. ML-25M의 tag genome 특성도 임베딩으로 쓸 수 있지만, 1단계에서 학습한 임베딩이 훨씬 나았다고 합니다.</p>
+<p><b>분할.</b> 사용자 무작위 분할이 약간 더 좋은 점수를 주지만, "과거로 학습해 미래를 예측한다"는 취지에 맞게 시간순으로 나눴습니다. ML-25M은 앞 99% 학습, 0.2% 검증, 마지막 0.8% 테스트이고, Yoochoose는 98% / 0.2% / 1.8%입니다.</p>
+<p><b>지표.</b> 보상이 양수인 테스트 샘플에 대해 HR@10과 NDCG@10을 냅니다(정답이 하나라 IDCG=1, NDCG는 DCG와 같음). 후보 집합은 두 가지입니다. 정답 + 무작위 비평가 아이템 100개로 만든 <b>-rand</b> 버전과, 아직 평가하지 않은 <b>모든 아이템</b>을 후보로 하는 버전입니다. 저자들은 무작위 샘플 후보는 성능을 왜곡할 수 있다며 전체 후보 지표를 더 믿을 만하다고 봅니다.</p>
+<p><b>설정.</b> 상태 길이 30(부족하면 앞쪽 패딩), Adam, CRR의 지수 필터 \(\beta=1\)에 필터 값 상한 20, critic은 은닉 1,024의 2층 LSTM, advantage 샘플 \(m=4\), \(\tau=0.01\)입니다. 할인율은 ML-25M 0.6, Yoochoose 0.9입니다. 보상은 ML-25M에서 평점 3.5 이상이면 1, 아니면 0이고, Yoochoose에서는 구매 3, 클릭 1입니다. 1단계는 검증 HR@10이 가장 높은 에폭을, 2단계는 1,000배치마다 검증해 가장 좋은 정책을 고릅니다. 베이스라인은 Caser(CNN)와 SASRec(self-attention)이고, 사전학습 없이 RL만 같은 반복 수만큼 돌린 CRR-only도 비교합니다.</p>
+<p><b>학습 곡선.</b> 1단계는 금방 최고점에 이르고 이후 과적합으로 떨어지지만, 최고점이 베이스라인보다 높습니다. 그 지점에서 2단계를 시작하면 HR@10이 계속 오릅니다.</p>
+<p><b>ML-25M 테스트 결과(3회 평균).</b></p>
+<table>
+<tr><th>방법</th><th>HR@10</th><th>NDCG@10</th><th>HR@10-rand</th><th>NDCG@10-rand</th></tr>
+<tr><td>SASRec</td><td>0.0270</td><td>0.0131</td><td>0.4115</td><td>0.2794</td></tr>
+<tr><td>Transformer-only</td><td>0.1303</td><td>0.0676</td><td><b>0.8876</b></td><td>0.6502</td></tr>
+<tr><td>CRR-only</td><td>0.1627</td><td>0.0889</td><td>0.8689</td><td>0.6672</td></tr>
+<tr><td>CRR-Transformer</td><td><b>0.1840</b></td><td><b>0.1019</b></td><td>0.8737</td><td><b>0.6850</b></td></tr>
+</table>
+<p>Caser는 HR@10 0.0275로 SASRec과 비슷합니다. 1단계만으로도 베이스라인을 크게 앞서고, RL 단계는 HR@10-rand를 뺀 모든 지표를 올립니다. 저자들은 후보 101개 중에서 고르는 rand 지표가 쉬워서 품질을 잘 반영하지 못한다고 해석합니다. 또 CRR-Transformer의 표준편차(HR@10 ±0.0010)가 Transformer-only(±0.0146)보다 훨씬 작아 안정성이 좋다고 강조합니다.</p>
+<p><b>Yoochoose 테스트 결과(전체 후보 기준, 이벤트 유형별).</b></p>
+<table>
+<tr><th>방법</th><th>구매 HR@10</th><th>구매 NDCG@10</th><th>클릭 HR@10</th><th>클릭 NDCG@10</th></tr>
+<tr><td>SASRec</td><td>0.1948</td><td>0.1083</td><td>0.3801</td><td>0.2350</td></tr>
+<tr><td>Transformer-only</td><td>0.2274</td><td>0.1199</td><td>0.3792</td><td>0.2371</td></tr>
+<tr><td>CRR-only</td><td>0.2424</td><td>0.1288</td><td>0.3386</td><td>0.2034</td></tr>
+<tr><td>CRR-Transformer</td><td><b>0.2559</b></td><td><b>0.1374</b></td><td><b>0.3973</b></td><td><b>0.2541</b></td></tr>
+</table>
+<p>클릭 HR@10에서만 SASRec이 Transformer-only를 근소하게 앞서고, CRR-Transformer는 모든 지표(rand 포함)에서 최고입니다. 구매 쪽 개선 폭이 더 큰데, 저자들은 RL 단계가 보상이 3배인 구매 이벤트에 더 집중하도록 배웠기 때문이라고 해석합니다. CRR-only는 구매에서는 Transformer-only보다 낫지만 클릭에서는 크게 떨어져, 사전학습 초기화 없이는 RL이 불안정하다는 근거로 쓰입니다.</p>
+<p><b>할인율 민감도.</b> \(\gamma \in \{0.1, 0.3, 0.6, 0.8, 0.9, 0.95\}\)를 비교했는데, 점수 변동 폭은 좁아 크게 민감하지 않습니다. ML-25M은 0.6까지 오르다가 그 뒤로 떨어지며, 0.6에서 표준편차도 가장 작습니다. Yoochoose 구매는 0.9에서 최고였고, 클릭은 오히려 작은 \(\gamma\)에서 좋았습니다. 저자들은 구매가 여러 상호작용을 거쳐 일어나므로 미래 보상을 더 봐야 한다고 해석합니다(그림으로만 제시되어 정확한 수치는 논문 참조).</p>
+
+<h3>6. 논의와 결론</h3>
+<p>오프라인 RL과 트랜스포머를 결합하면 시퀀스 정보를 물려받으면서 장기 성능도 좋아진다는 것이 결론입니다. 한계로는 KL 방식 정규화가 데이터 밖 행동에 대해 지나치게 비관적일 수 있다는 점을 들었습니다. 향후 과제로 과대평가(낙관)와 과소평가(비관) 사이의 균형, PPO식 정책 업데이트 차용, 가치 업데이트에 불확실성 반영, RL과 트랜스포머의 더 체계적인 통합을 제시합니다.</p>
+
+<h3>7. 정리 — 실무자 관점에서</h3>
+<p>이 논문의 실용적 메시지는 "RL을 처음부터 돌리지 말고, 잘 학습된 지도학습 시퀀스 모델 위에서 정책을 미세조정하라"입니다. CRR은 결국 advantage 가중 cross-entropy라서, 기존 다음 아이템 예측 학습 코드에 critic과 가중치 하나를 더하는 정도로 구현할 수 있다는 점이 매력입니다. 다만 평가가 오프라인 다음 아이템 적중률이므로, 이 개선이 "장기 보상" 덕인지 "더 좋은 정답 가중치" 덕인지는 이 실험만으로 가리기 어렵습니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>MDP(마르코프 결정 과정)</b>: 상태, 행동, 보상, 전이 확률, 할인율로 순차적 의사결정을 기술하는 틀입니다. 이 논문에서는 최근 긍정 아이템 30개가 상태, 추천 아이템이 행동입니다.</li>
+<li><b>할인율 \(\gamma\)</b>: 미래 보상에 곱하는 가중치입니다. 0에 가까우면 바로 다음 보상만, 1에 가까우면 먼 미래까지 봅니다.</li>
+<li><b>Q 함수와 advantage</b>: Q는 상태에서 특정 행동을 한 뒤 기대되는 누적 보상이고, advantage는 Q에서 그 상태의 평균 가치(V)를 뺀 값입니다. 양수면 평균보다 나은 행동입니다.</li>
+<li><b>Actor-Critic</b>: 정책(actor)과 가치 추정기(critic)를 함께 학습합니다. critic이 행동을 평가하고 actor가 그 평가를 바탕으로 개선됩니다.</li>
+<li><b>오프라인 RL과 분포 이동</b>: 고정된 로그만으로 학습하는 RL입니다. 학습 정책이 데이터에 드문 행동을 고르면 Q가 근거 없이 외삽되어 과대평가되는 것이 핵심 난제입니다.</li>
+<li><b>CRR(Critic Regularized Regression)</b>: 데이터의 행동을 advantage 기반 가중치로 따라 하는 오프라인 RL 알고리즘입니다. KL 제약 정책 개선의 닫힌 해로 해석되어 행동 정책 근처에 머뭅니다.</li>
+<li><b>Behavior cloning</b>: 로그의 행동을 그대로 지도학습으로 따라 하는 것입니다. 다음 아이템 예측이 사실상 이것이며, 좋은 행동과 나쁜 행동을 구분하지 못합니다.</li>
+<li><b>TD 학습과 타깃 네트워크</b>: "현재 보상 + 할인된 다음 상태 가치"를 목표로 Q를 학습합니다. 목표가 흔들리지 않게 천천히 갱신되는 타깃 네트워크 복사본을 씁니다.</li>
+<li><b>DistilGPT2</b>: GPT-2 최소 모델을 지식 증류로 줄인 약 8,200만 파라미터의 언어 모델입니다. 이 논문은 아이템을 단어처럼 다뤄 이 구조를 씁니다.</li>
+<li><b>샘플 후보 vs 전체 후보 평가</b>: 정답 + 무작위 네거티브 100개로 순위를 매기면 점수가 부풀려지고 순위가 왜곡될 수 있습니다. 전체 아이템을 후보로 하는 평가가 더 엄격합니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실·객관식) 이 논문에서 critic(가치 네트워크)의 시퀀스 처리 모듈은? ① DistilGPT2 ② 2층 LSTM ③ CNN ④ GRU
+<details><summary>정답 보기</summary>②. actor는 DistilGPT2를 쓰고, critic은 트랜스포머 대신 은닉 1,024의 2층 LSTM을 씁니다. 저자들은 critic에 트랜스포머를 써도 성능이 비슷했다고 각주에서 밝힙니다.</details></li>
+<li>(사실) 두 데이터셋의 보상 함수는 어떻게 정의되었나?
+<details><summary>정답 보기</summary>ML-25M은 평점 3.5 이상이면 1, 아니면 0입니다. Yoochoose는 구매 3, 클릭 1입니다.</details></li>
+<li>(사실) ML-25M에서 전체 후보 기준 HR@10은 SASRec, Transformer-only, CRR-Transformer 순으로 각각 얼마였나?
+<details><summary>정답 보기</summary>0.0270, 0.1303, 0.1840입니다. 3회 실험 평균이며 CRR-Transformer의 표준편차는 ±0.0010으로 가장 작습니다.</details></li>
+<li>(원리·서술) 상태를 "최근 긍정 아이템 \(\ell\)개"로 정의하면 상태 전이가 어떻게 되며, 왜 결정적인가?
+<details><summary>정답 보기</summary>추천 아이템에 긍정 보상이 오면 가장 오래된 아이템을 빼고 그 아이템을 끝에 붙입니다. 부정이면 상태가 그대로입니다. 보상이 정해지면 다음 상태가 하나로 정해지므로, 보상 조건부로는 전이 확률이 1인 결정적 전이가 됩니다.</details></li>
+<li>(원리·객관식) CRR의 actor 업데이트에서 필터 \(f\equiv 1\)로 두면 무엇이 되나? ① DQN ② 행동 복제(behavior cloning) ③ DDPG ④ 중요도 샘플링
+<details><summary>정답 보기</summary>②. 모든 데이터 샘플에 같은 가중치로 로그우도를 키우므로 로그의 행동을 그대로 따라 하는 행동 복제가 됩니다. CRR은 advantage가 큰 샘플에 더 큰 가중치를 주어 좋은 행동과 나쁜 행동을 구분합니다.</details></li>
+<li>(원리·서술) 표준 actor-critic의 "Q를 최대화하는 정책 업데이트"가 오프라인 환경에서 위험한 이유와, CRR이 이를 피하는 방식을 설명하라.
+<details><summary>정답 보기</summary>오프라인에서는 데이터에 거의 없는 행동의 Q를 critic이 외삽하므로 과대평가되기 쉽고, Q를 최대화하는 actor는 그런 행동으로 쏠립니다. CRR은 데이터에 실제로 있는 (상태, 행동) 쌍의 로그우도만 가중해서 키우므로 정책이 데이터의 행동 범위 밖으로 나가지 않습니다. 이는 행동 정책과의 KL 발산을 제약하는 정책 개선과 동등합니다.</details></li>
+<li>(결과 해석·서술) ML-25M에서 RL 단계 뒤 HR@10-rand만 0.8876에서 0.8737로 떨어졌다. 저자들은 이를 어떻게 해석하며, 이 해석은 타당한가?
+<details><summary>정답 보기</summary>저자들은 후보 101개 중에서 고르는 rand 지표가 쉬워서 품질을 정확히 반영하지 못하며, 전체 후보 지표와 NDCG@10-rand는 올랐으므로 문제가 아니라고 봅니다. 무작위 샘플 후보 평가가 순위를 왜곡할 수 있다는 점은 알려진 사실이라 대체로 타당합니다. 다만 Transformer-only의 HR@10-rand 표준편차(±0.0069)를 고려하면 이 차이가 의미 있는지 자체도 불확실합니다.</details></li>
+<li>(결과 해석·서술) Yoochoose에서 CRR-only는 구매 HR@10(0.2424)은 Transformer-only(0.2274)보다 높지만 클릭 HR@10(0.3386)은 훨씬 낮다. 이 패턴은 무엇을 시사하나?
+<details><summary>정답 보기</summary>RL 목적은 보상이 큰 구매 쪽으로 정책을 끌어당기므로 구매 예측은 좋아집니다. 하지만 사전학습 초기화가 없으면 같은 반복 수 안에서 일반적인 시퀀스 패턴(클릭)을 충분히 배우지 못합니다. 1단계 지도학습이 시퀀스 표현을 잡아 주고 2단계가 보상 방향으로 다듬어야 둘 다 좋아진다는 2단계 설계의 근거가 됩니다.</details></li>
+<li>(비판·서술) "RL과 트랜스포머의 결합이 장기 보상을 개선한다"는 주장을 이 실험만으로 받아들이기 어려운 이유를 두 가지 이상 들라.
+<details><summary>정답 보기</summary>① 평가가 로그의 다음 정답 아이템 적중률이라, 정책이 바뀐 뒤의 누적 보상을 측정하지 않습니다(오프라인 정책 평가나 시뮬레이션, A/B가 없음). ② 베이스라인 SASRec·Caser의 임베딩 차원이 50~64로 DistilGPT2(768)보다 작아, 1단계의 큰 개선에는 모델 용량 차이가 섞여 있습니다. ③ RL 단계의 효과가 "장기 보상" 때문인지, 보상 가중(구매 3배)으로 정답을 재가중한 효과인지 분리하는 실험(예: \(\gamma=0\) 대조)이 없습니다.</details></li>
+<li>(적용·서술) 이미 SASRec 계열 다음 아이템 모델을 운영 중인 팀이 이 방법을 도입한다면 어떤 순서로 실험하겠는가?
+<details><summary>정답 보기</summary>기존 모델을 1단계로 그대로 쓰고 아이템 임베딩을 고정한 채, 서비스 목표(구매·체류 등)에 맞는 보상을 정의해 critic을 학습합니다. 먼저 \(\gamma=0\)(즉각 보상 가중만)과 \(\gamma>0\)를 비교해 장기 보상 항의 순수 효과를 봅니다. 필터 상한과 \(\beta\)로 정책이 기존 정책에서 얼마나 벗어나는지 조절하고, 오프라인 정책 평가로 위험을 점검한 뒤 작은 트래픽 A/B로 장기 지표(재방문·누적 구매)를 확인합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#37</b> <a href="037-off-policy-actor-critic.html">Off-Policy Actor Critic for Recommender Systems</a> — 추천에서 오프로그 데이터로 actor-critic을 학습하는 또 다른 접근으로, critic 설계를 비교해 볼 수 있습니다.</li>
+<li><b>#15</b> <a href="015-pessimistic-reward-models.html">Pessimistic Reward Models for Off-Policy Learning in Recommendation</a> — 이 논문이 한계로 든 "오프라인 학습에서의 낙관·비관 균형" 문제를 비관적 보상 모델로 다룹니다.</li>
+<li><b>#35</b> <a href="035-evaluating-ope-sensitivity-robustness.html">Evaluating Off-Policy Evaluation: Sensitivity and Robustness</a> — 이 논문에 빠진 "학습된 정책의 오프라인 정책 평가"를 어떻게 믿을 수 있게 할지 다룹니다.</li>
+<li><b>#75</b> <a href="075-transformers4rec.html">Transformers4Rec: Bridging the Gap between NLP and Sequential / Session-Based Recommendation</a> — NLP 트랜스포머(GPT-2 등)를 시퀀셜 추천에 가져다 쓰는 같은 발상을 라이브러리로 정리했습니다.</li>
+<li><b>#23</b> <a href="023-gsasrec-overconfidence-negative-sampling.html">gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling</a> — 베이스라인 SASRec이 학습 방식 때문에 과소평가될 수 있다는 점을 보여 주어, 이 논문의 베이스라인 비교를 비판적으로 읽는 데 도움이 됩니다.</li>
+</ul>
+</main>
+</body>
+</html>
