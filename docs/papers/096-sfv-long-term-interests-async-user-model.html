@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short-form Video Needs Long-term Interests: An Industrial Solution for Serving Large User Sequence Models</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2027-01-01</span></div>
+<h1>Short-form Video Needs Long-term Interests: An Industrial Solution for Serving Large User Sequence Models</h1>
+<p class="meta">Yuening Li, Diego Uribe, Chuan He, Jiaxi Tang, Qingyun Liu, Junjie Shan, Ben Most, Kaushik Kalyan, Shuchao Bi, Xinyang Yi, Lichan Hong, Ed Chi, Liang Liu (Google / Google DeepMind) · RecSys 2024 Industry 트랙 (extended abstract, pp. 832–834) · 수상 없음</p>
+<div class="chips"><span>2024</span><span>Google</span><span>Industry</span><span>숏폼 비디오</span><span>장기 관심사</span><span>유저 시퀀스 모델</span><span>비동기 서빙</span><span>서빙 비용</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3640457.3688030">10.1145/3640457.3688030</a> · arXiv: 없음(확인 시점 기준) · PDF: <a href="https://dl.acm.org/doi/pdf/10.1145/3640457.3688030">ACM DL</a> · 읽기 예상 시간: 약 10분 (원문 3쪽)</p>
+<div class="callout warn">원문 미확보: 초록 기반 작성. arXiv 등록본이 없고, Semantic Scholar의 openAccessPdf(ACM DL, BRONZE)는 이 실행 환경에서 403으로 막혔으며, 웹 검색으로도 공개 사본을 찾지 못했습니다. 아래 해설은 공식 초록, 이 논문을 인용한 Google의 후속 논문(arXiv 2606.07546, "Beyond Item IDs")의 시스템 설명, 그리고 산업 추천 서빙에 관한 일반 배경지식으로 재구성했습니다. 수식은 이해를 돕기 위한 <b>해설자의 정식화</b>이며 논문 표기와 다를 수 있습니다. 시퀀스 길이·갱신 주기·지표 수치는 확인하지 못해 "논문 참조"로 둡니다.</div>
+
+<h2>3분 요약</h2>
+<p><b>핵심 주장.</b> 숏폼 비디오 피드에서는 사용자의 장기 관심사를 잡아야 하지만, 큰 유저 시퀀스 모델을 요청마다 실시간으로 돌리기에는 비용이 너무 큽니다. 유저 시퀀스 모델을 메인 추천 모델에서 떼어 내 <b>오프라인(비동기)으로 주기적으로 계산</b>해 두면, 서빙 비용은 거의 늘리지 않고도 메인 모델 품질을 꾸준히 올릴 수 있다는 것이 이 논문의 주장입니다.</p>
+<p><b>풀려는 문제.</b> 숏폼 피드에서는 한 사람이 짧은 영상을 매우 많이 소비하므로 행동 이력이 다른 서비스보다 훨씬 깁니다. 긴 이력을 Transformer 같은 큰 모델로 인코딩하면 품질은 오르지만, 웹 규모의 요청마다 그 연산을 하면 지연과 비용이 감당되지 않습니다. 그 결과 실전 모델은 보통 최근 수십~수백 개 이력만 보게 됩니다.</p>
+<p><b>핵심 아이디어.</b> 장기 관심사는 몇 분 단위로 크게 바뀌지 않는다는 점을 이용합니다. 무거운 유저 시퀀스 모델은 요청 경로 밖에서 일정 주기로 돌려 사용자 표현(임베딩 등)을 만들어 저장하고, 메인 랭킹 모델은 요청 시 그 결과를 피처로 조회만 합니다. 이렇게 하면 유저 모델의 크기는 실시간 지연 예산이 아니라 오프라인 연산 예산에 묶입니다. 그래서 모델 구조에 상관없이(model-agnostic), LLM까지도 붙일 수 있다고 저자들은 말합니다.</p>
+<p><b>주요 결과.</b> 초록은 이 프레임워크로 배포한 대형 유저 모델이 메인 추천 모델의 품질을 "유의하고 일관되게" 높였고, 서빙 비용 증가는 최소였다고 보고합니다. 구체적인 온라인·오프라인 지표 값과 비교 조건은 논문 참조입니다.</p>
+<p><b>한계와 남는 질문.</b> 주기적 갱신 사이에는 사용자 표현이 낡습니다(staleness). 방금 생긴 관심을 놓치지 않으려면 실시간 단기 경로가 따로 필요합니다. 또 유저 모델과 메인 모델을 따로 학습하면 둘의 버전이 어긋날 수 있고, 갱신 주기와 비용·품질 사이의 최적점도 서비스마다 다릅니다. 3쪽짜리 확장 초록이라 이런 설계 세부가 얼마나 공개됐는지는 원문에서 확인해야 합니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+<p class="meta">원문 섹션 구조를 확인하지 못해, 확장 초록이 보통 따르는 흐름(동기 → 시스템 설계 → 실험 → 결론)으로 정리했습니다.</p>
+
+<h3>1. 동기: 숏폼 피드와 긴 사용자 이력</h3>
+<p>롱폼 영상 서비스에서 사용자는 하루에 몇 편을 봅니다. 숏폼 피드에서는 한 세션에 수십 편을 넘기며 봅니다. 그래서 같은 기간을 봐도 숏폼 사용자의 상호작용 이력은 훨씬 깁니다. 최근 수십 개만 보면 그 순간의 기분이나 유행은 잡히지만, "이 사람은 원래 요리와 축구를 좋아한다" 같은 오래된 관심은 빠지기 쉽습니다.</p>
+<p>초록의 문제의식은 여기에 있습니다. 긴 이력은 큰 시퀀스 모델로 다뤄야 효과가 나는데, 시퀀스 길이 \(L\)에 대해 self-attention 비용은 대략 \(O(L^2 d)\)로 늘어납니다(\(d\)는 은닉 차원). 요청당 지연 예산이 수십 밀리초인 랭킹 단계에서 이 연산을 사용자마다 매번 하면 비용이 폭증합니다. 산업계가 SIM·TWIN처럼 이력의 일부만 골라 보는 방법을 쓰는 것도 같은 이유입니다.</p>
+
+<h3>2. 시스템 설계: 유저 모델과 메인 모델의 분리</h3>
+<p>제안 인프라의 뼈대는 "유저 시퀀스 모델 서빙"과 "메인 추천 모델 서빙"의 분리입니다. 아래는 해설자가 정리한 흐름입니다.</p>
+<ol>
+<li><b>오프라인 유저 모델.</b> 사용자 \(u\)의 긴 이력 \(S_u=(x_1,\dots,x_L)\)을 큰 시퀀스 인코더 \(f_\theta\)에 넣어 사용자 표현을 만듭니다. 이 연산은 요청 경로 밖의 배치 작업으로 돌아갑니다.</li>
+<li><b>저장.</b> 결과 \(\mathbf{e}_u\)를 사용자 키로 조회할 수 있는 저장소에 넣습니다.</li>
+<li><b>주기적 갱신.</b> 일정 주기마다 새 이력으로 다시 계산해 덮어씁니다.</li>
+<li><b>온라인 메인 모델.</b> 요청이 오면 메인 랭킹 모델 \(g_\phi\)가 저장된 \(\mathbf{e}_u\)를 조회해 실시간 피처들과 함께 후보 아이템 점수를 냅니다.</li>
+</ol>
+<p>시각 \(t\)의 요청에 대한 점수는 이렇게 쓸 수 있습니다.</p>
+<p>\[ \hat{y}_{u,i}(t)=g_\phi\bigl(\mathbf{h}_u(t),\ \mathbf{e}_u^{(\tau)},\ \mathbf{v}_i\bigr),\qquad \mathbf{e}_u^{(\tau)}=f_\theta\bigl(S_u^{\le \tau}\bigr),\ \ \tau\le t \]</p>
+<p>\(\mathbf{h}_u(t)\)는 요청 시점에 바로 계산되는 실시간 사용자 피처(최근 짧은 이력 등)이고, \(\mathbf{v}_i\)는 후보 아이템 \(i\)의 피처입니다. \(\mathbf{e}_u^{(\tau)}\)는 마지막 갱신 시각 \(\tau\)까지의 이력 \(S_u^{\le\tau}\)로 계산한 장기 표현입니다. 차이 \(t-\tau\)가 곧 표현의 "나이"이고, 갱신 주기가 짧을수록 작아지지만 오프라인 연산은 늘어납니다.</p>
+<p><b>왜 비용이 통제되나.</b> 실시간 방식의 유저 모델 비용은 대략 (요청 수) × (요청당 인코딩 비용)입니다. 비동기 방식에서는 (사용자 수) × (갱신 횟수) × (인코딩 비용)이 되고, 온라인에는 조회 비용만 남습니다. 한 사용자가 갱신 주기 안에 여러 번 요청할수록, 즉 숏폼처럼 세션이 길고 잦을수록 절감 효과가 커집니다. 저자들이 "통제 가능한 비용(controllable costs)"이라 표현하는 것은 갱신 주기와 대상 사용자 범위를 조절해 비용을 정할 수 있다는 뜻으로 읽힙니다.</p>
+<p><b>모델 불가지성.</b> 메인 모델 입장에서 유저 모델은 "사용자 ID를 넣으면 벡터가 나오는 피처 공급원"일 뿐입니다. 그래서 인코더가 RNN이든 Transformer든 LLM이든 인프라는 같습니다. 초록이 LLM까지 언급한 것도 이 점을 강조하려는 것입니다.</p>
+<p><b>후속 논문이 전하는 구조.</b> 같은 팀 저자가 포함된 2026년 Google 논문은 이 논문을 "Hybrid Synchronous-Asynchronous Framework"로 인용합니다. 설명에 따르면 사용자 관심 모델링을 두 모듈로 나눕니다. 하나는 서빙 그래프 안에서 최근 이력 꼬리를 실시간으로 인코딩하는 <b>동기식 단기 모듈</b>이고, 다른 하나는 매우 긴 이력을 다루는 <b>비동기식 장기 모듈</b>입니다. 후속 논문은 핵심 랭킹 모델과 백본·학습 목표를 공유해 비동기로 계산한 표현이 메인 모델과 같은 공간에 놓이게 한다고 설명합니다. 다만 이것은 후속 시스템의 설명이므로, 2024년 원 논문이 이 구조를 똑같이 썼는지는 원문 확인이 필요합니다.</p>
+
+<h3>3. 설계상 고려할 점(해설)</h3>
+<p>원문 세부는 확인하지 못했지만, 이 구조를 실제로 운영하려면 보통 다음 문제를 풀어야 합니다. 읽을 때 원문이 이를 어떻게 다루는지 확인해 볼 만합니다.</p>
+<ul>
+<li><b>신선도와 비용의 교환.</b> 갱신 주기가 길면 싸지만 표현이 낡습니다. 장기 관심사는 천천히 바뀌므로 어느 정도 낡아도 괜찮다는 것이 이 설계의 전제입니다.</li>
+<li><b>학습-서빙 불일치.</b> 학습할 때도 서빙 때처럼 "조금 낡은" 표현을 넣어야 메인 모델이 실제 조건에 맞게 학습됩니다. 학습 시점에 최신 표현을 쓰면 오프라인 성능은 좋아 보이지만 온라인에서는 기대에 못 미칠 수 있습니다.</li>
+<li><b>버전 정합성.</b> 유저 모델을 재학습하면 임베딩 공간이 바뀝니다. 메인 모델이 이전 공간에 맞춰져 있으면 성능이 흔들리므로, 함께 갱신하거나 공간을 고정하는 장치가 필요합니다.</li>
+<li><b>신규·저활동 사용자.</b> 저장된 표현이 없는 사용자는 기본값이나 실시간 단기 경로에 의존해야 합니다.</li>
+</ul>
+
+<h3>4. 실험</h3>
+<p>초록이 밝힌 결과는 "이 프레임워크로 배포한 대형 유저 모델이 메인 추천 모델의 품질을 유의하고 일관되게 높였고, 서빙 비용 증가는 최소"라는 것입니다. 실험 환경은 Google의 숏폼 비디오 피드로 보입니다(저자 소속과 주제 기준). 데이터셋, 유저 모델의 구조와 이력 길이, 갱신 주기, 비교한 베이스라인, 품질 지표(오프라인 AUC·온라인 시청 시간 등)와 구체적 수치, 비용 증가 폭은 확인하지 못했습니다. 모두 논문 참조입니다.</p>
+<p>참고로 2026년 후속 논문은 이 비동기 장기 모듈 위에서 이력 길이를 400에서 2,000까지 늘릴수록 오프라인 AUC가 단조 증가했다고 보고합니다. "긴 이력에 아직 쓸 신호가 남아 있다"는 이 논문의 전제를 뒷받침하는 정황이지만, 원 논문의 수치는 아닙니다.</p>
+
+<h3>5. 결론과 시사점</h3>
+<p>이 논문의 기여는 새 모델이 아니라 <b>서빙 구조</b>입니다. "장기 관심사는 느리게 변하니 미리 계산해 둔다"는 단순한 관찰을 제품 규모로 구현했습니다. 덕분에 유저 모델의 크기를 실시간 지연 예산과 분리했습니다. 이후 업계의 흐름(Pinterest TransAct V2, Meta의 비동기 리트리벌, ByteDance LONGER 등)을 보면 "무거운 사용자 이해는 비동기, 가벼운 반응은 동기"라는 분업이 표준 패턴으로 자리 잡아 가고 있고, 이 논문은 그 초기 산업 사례 가운데 하나입니다.</p>
+<p>실무자 관점의 교훈은 이렇습니다. 시퀀스 모델의 품질 개선이 서빙 비용에 막혀 있다면, 모델을 줄이기 전에 그 연산이 정말 요청마다 필요한지부터 따져 보라는 것입니다.</p>
+
+<h2>용어·배경 정리</h2>
+<ul>
+<li><b>숏폼 비디오(SFV) 피드</b>: 몇 초~1분 길이 영상을 세로 스크롤로 연속 추천하는 서비스(YouTube Shorts 등)입니다. 소비 속도가 빨라 이력이 길고 피드백이 촘촘합니다.</li>
+<li><b>유저 시퀀스 모델</b>: 사용자의 시간순 행동 이력을 입력받아 관심사를 벡터로 요약하는 모델입니다. RNN, Transformer, 최근에는 LLM이 쓰입니다.</li>
+<li><b>장기 vs 단기 관심사</b>: 단기 관심사는 지금 세션의 맥락, 장기 관심사는 몇 주~몇 달에 걸친 안정된 취향입니다. 장기 관심사를 보려면 긴 이력이 필요합니다.</li>
+<li><b>동기(온라인) vs 비동기(오프라인) 서빙</b>: 동기 서빙은 요청이 올 때 바로 계산하고, 비동기 서빙은 미리 계산해 둔 결과를 조회합니다. 비동기는 지연·비용이 낮지만 결과가 낡을 수 있습니다.</li>
+<li><b>Staleness(낡음)</b>: 미리 계산한 표현이 최신 행동을 반영하지 못하는 정도입니다. 갱신 주기와 직결됩니다.</li>
+<li><b>Self-attention의 이차 비용</b>: Transformer는 길이 \(L\)인 시퀀스에서 모든 쌍을 비교하므로 비용이 \(L^2\)에 비례합니다. 긴 이력을 실시간으로 다루기 어려운 주된 이유입니다.</li>
+<li><b>SIM / TWIN</b>: 긴 이력 전체 대신 후보 아이템과 관련된 행동만 검색·선택해 보는 산업용 장기 이력 모델링 기법입니다. 연산을 줄이는 대신 정보 일부를 버립니다.</li>
+<li><b>Feature store / 임베딩 캐시</b>: 사용자·아이템 키로 미리 계산한 피처나 임베딩을 빠르게 조회하는 저장소입니다. 비동기 유저 표현의 전달 통로입니다.</li>
+<li><b>학습-서빙 불일치(training-serving skew)</b>: 학습 때 본 입력 분포와 서빙 때 입력 분포가 달라 생기는 성능 저하입니다. 비동기 피처에서는 "낡은 정도"가 대표적인 불일치 요인입니다.</li>
+</ul>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li><b>[사실]</b> 이 논문이 숏폼 비디오 피드에서 장기 관심사 모델링이 특히 중요하다고 보는 이유는?
+<details><summary>정답 보기</summary>숏폼 피드에서는 사용자의 행동 이력이 일반적으로 더 길기 때문입니다. 짧은 영상을 많이 소비하므로 최근 일부만 보면 장기 취향을 놓치게 됩니다.</details></li>
+<li><b>[사실·객관식]</b> 제안 인프라에서 유저 시퀀스 모델은 어떻게 서빙되나요? (a) 요청마다 메인 모델과 함께 실시간 계산 (b) 오프라인·비동기로 계산하고 주기적으로 갱신 (c) 학습 때만 쓰고 서빙에서는 제외 (d) 클라이언트 기기에서 계산
+<details><summary>정답 보기</summary>(b). 유저 시퀀스 모델과 메인 추천 모델의 서빙을 분리하고, 유저 모델은 오프라인(비동기)으로 돌리며 주기적으로 새로 고칩니다.</details></li>
+<li><b>[사실]</b> 초록이 이 인프라를 "model-agnostic"이라 부르며 예로 든, 붙일 수 있는 가장 큰 모델 유형은?
+<details><summary>정답 보기</summary>LLM입니다. 어떤 유형의 유저 시퀀스 모델이든, LLM까지도 통제 가능한 비용으로 지원할 수 있다고 말합니다.</details></li>
+<li><b>[원리]</b> 비동기 서빙이 실시간 서빙보다 비용을 줄이는 이유를 요청 수와 사용자 수로 설명해 보세요.
+<details><summary>정답 보기</summary>실시간 방식의 유저 모델 비용은 대략 요청 수 × 인코딩 비용입니다. 비동기 방식은 사용자 수 × 갱신 횟수 × 인코딩 비용이고, 온라인에는 조회 비용만 남습니다. 한 사용자가 갱신 주기 안에 여러 번 요청할수록(숏폼처럼) 절감 폭이 커집니다.</details></li>
+<li><b>[원리]</b> 이 설계가 성립하려면 장기 관심사에 대해 어떤 가정이 필요한가요?
+<details><summary>정답 보기</summary>장기 관심사는 갱신 주기보다 천천히 변한다는 가정입니다. 그래야 몇 시간 정도 낡은 표현이어도 품질 손실이 작습니다. 빠르게 바뀌는 신호는 실시간 단기 경로가 맡습니다.</details></li>
+<li><b>[원리]</b> 메인 모델을 학습할 때 유저 표현으로 "가장 최신 이력으로 계산한 값"을 넣으면 어떤 문제가 생길 수 있나요?
+<details><summary>정답 보기</summary>학습-서빙 불일치입니다. 서빙 때는 마지막 갱신 시점의 낡은 표현이 들어가는데, 학습 때 최신 값을 쓰면 메인 모델이 표현을 과신하게 됩니다. 그러면 오프라인 성능은 부풀려지고 온라인 성과는 기대보다 낮아질 수 있습니다. 학습 때도 서빙과 같은 시차를 재현하는 것이 안전합니다.</details></li>
+<li><b>[결과 해석]</b> "품질을 유의하고 일관되게 높였고 서빙 비용 증가는 최소"라는 결과에서 '일관되게'는 실무적으로 왜 중요할까요?
+<details><summary>정답 보기</summary>비동기 피처는 표현이 낡고 버전이 바뀌는 등 시간에 따라 흔들릴 요인이 많습니다. 일관된 개선은 그런 변동 속에서도 이득이 유지된다는 뜻이라, 일회성 실험 효과가 아니라 운영 가능한 구조임을 시사합니다(구체적 실험 조건은 논문 참조).</details></li>
+<li><b>[결과 해석]</b> 후속 논문에서 이력 길이를 400→2,000으로 늘릴 때 오프라인 AUC가 계속 올랐다는 관찰은 이 논문의 문제의식과 어떻게 연결되나요?
+<details><summary>정답 보기</summary>긴 이력에도 쓸 만한 신호가 남아 있으니 큰 시퀀스 모델로 장기 이력을 봐야 한다는 전제를 뒷받침합니다. 동시에 길이가 늘수록 연산도 커지므로, 이를 실시간 경로 밖으로 빼는 비동기 구조의 필요성도 커집니다. 단, 이것은 원 논문이 아니라 후속 논문의 결과입니다.</details></li>
+<li><b>[비판]</b> 이 구조의 약점을 두 가지 들고 각각의 대응책을 제시해 보세요.
+<details><summary>정답 보기</summary>예시: ① 낡음 — 방금 생긴 관심이나 싫어요 같은 강한 신호가 장기 표현에 늦게 반영됩니다. 실시간 단기 모듈을 병행하거나, 활동량이 많은 사용자를 더 자주 갱신하는 식으로 대응합니다. ② 버전 불일치 — 유저 모델 재학습 시 임베딩 공간이 바뀝니다. 메인 모델과 함께 배포하거나, 후속 논문처럼 백본·목표를 공유해 공간을 맞춥니다. 그 밖에 신규 사용자 콜드스타트, 저장소 비용 등도 있습니다.</details></li>
+<li><b>[적용]</b> 여러분 서비스(예: 이커머스 홈 피드)에 이 구조를 도입한다면 갱신 주기를 어떻게 정하겠습니까?
+<details><summary>정답 보기</summary>모범 답안 예: 사용자 표현을 시차 \(\Delta\)만큼 늦춘 상태로 오프라인 평가해 \(\Delta\)에 따른 품질 저하 곡선을 그립니다. 그 곡선과 갱신 비용 곡선을 놓고 한계 이득이 한계 비용과 같아지는 지점을 고릅니다. 활동량이 많은 사용자는 짧게, 휴면 사용자는 길게 하는 차등 갱신도 고려합니다. 이벤트성 트래픽 폭증 기간에는 주기를 일시적으로 줄이는 운영 정책도 필요합니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#321</b> Interest Sequence for User Modeling in Industrial Short-Form Video Recommendation — 같은 Google 숏폼 환경에서 사용자 관심을 시퀀스로 모델링하는 후속 관점입니다.</li>
+<li><b>#333</b> TransAct V2: Production System for Lifelong User Sequence Modeling at Scale — Pinterest의 평생 이력 모델링 서빙 시스템으로, 비용과 길이 문제를 다른 방식으로 풉니다.</li>
+<li><b>#298</b> LONGER: Scaling Up Long Sequence Modeling in Industrial Recommenders — ByteDance가 긴 시퀀스를 end-to-end로 다루는 접근이라, 비동기 분리와 대비해 읽기 좋습니다.</li>
+<li><b>#224</b> RADAR: Recall Augmentation through Deferred Asynchronous Retrieval — Meta의 "비동기로 미리 계산해 두기" 패턴을 리트리벌 단계에 적용한 사례입니다.</li>
+<li><b>#95</b> <a href="095-negative-feedback-responsiveness-sequential.html">Learning From Negative User Feedback and Measuring Responsiveness for Sequential Recommenders</a> — 같은 Google 숏폼 플랫폼의 시퀀셜 retrieval 모델로, 실시간 반응성 쪽 문제를 다룹니다.</li>
+</ul>
+
+</main>
+</body>
+</html>
