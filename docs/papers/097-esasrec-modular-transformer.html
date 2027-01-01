@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eSASRec: Enhancing Transformer-based Recommendations in a Modular Fashion</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--muted:#6b6b70;--line:#e5e5ea;--accent:#2f5fd0;--chip:#eef2ff;--code:#f5f5f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111114;--fg:#ececf1;--muted:#9a9aa3;--line:#2a2a30;--accent:#8fb0ff;--chip:#1e2540;--code:#1b1b20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.45rem;line-height:1.35;margin:.4em 0}
+h2{font-size:1.2rem;margin:2.2em 0 .6em;padding-top:1em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6em 0 .4em}
+p{margin:.6em 0}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+.chips span{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.nav{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+code,pre{background:var(--code);border-radius:6px;font-size:.9em}
+code{padding:1px 5px}
+pre{padding:12px;overflow-x:auto}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+.callout{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.warn{border-left-color:#d08a2f;background:#fff6e8;color:#5a3d0c}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a10;color:#f3d7a8}}
+ol.q li{margin:.9em 0}
+</style>
+</head>
+<body>
+<main>
+<div class="nav"><a href="../index.html">← 목록</a><span class="meta">2027-01-02</span></div>
+<h1>eSASRec: Enhancing Transformer-based Recommendations in a Modular Fashion</h1>
+<p class="meta">Daria Tikhonovich, Nikita Zelinskiy, Mayya Spirina, Sergei Kuliev (MTS), Aleksandr V. Petrov (Independent Researcher), Andrei Semenov (Yandex), Andrey V. Savchenko (Sber AI Lab) · RecSys 2025 LBR 트랙 · 수상 없음</p>
+<div class="chips"><span>2025</span><span>Yandex</span><span>MTS</span><span>시퀀셜 추천</span><span>SASRec</span><span>LiGR</span><span>Sampled Softmax</span><span>벤치마크·재현성</span></div>
+<p class="meta">DOI: <a href="https://doi.org/10.1145/3705328.3759317">10.1145/3705328.3759317</a> · arXiv: <a href="https://arxiv.org/abs/2508.06450">2508.06450</a> · PDF: <a href="https://arxiv.org/pdf/2508.06450v1">arXiv PDF</a> · 코드: <a href="https://github.com/blondered/transformer_benchmark">transformer_benchmark</a> · 읽기 예상 시간: 약 10분 (원문 6쪽)</p>
+
+<h2>3분 요약</h2>
+<p><b>한 문장 핵심.</b> SASRec에 이미 알려진 개선 두 가지, 즉 LiGR Transformer 층과 Sampled Softmax(SS) 손실을 얹기만 해도 HSTU·FuXi-α 같은 최신 산업용 모델과 맞먹는 베이스라인이 된다. 저자들은 이 조합을 eSASRec(Enhanced SASRec)이라 부릅니다.</p>
+<p><b>풀려는 문제.</b> SASRec·BERT4Rec의 "바닐라" 버전은 손실, 학습 목표, 음성 샘플링을 바꾸면 훨씬 좋아진다는 사실이 여러 논문에서 따로따로 확인됐습니다. 하지만 이 개선들을 함께 썼을 때 효과가 더해지는지는 체계적으로 검증된 적이 없습니다. 그래서 많은 연구가 약한 바닐라 베이스라인과 비교해 SOTA를 주장하고, 저자들은 이런 주장이 과장됐다고 봅니다.</p>
+<p><b>핵심 아이디어.</b> Transformer 추천 모델을 네 가지 교체 가능한 모듈로 나눕니다: 학습 목표, Transformer 층 구조, 손실 함수, 음성 샘플링. 각 모듈에서 산업 A/B 테스트로 효과가 보고된 후보들을 골라 조합해 봅니다. 평가는 전역 시간 분할(global temporal split)로 하고, NDCG와 Coverage를 함께 본 Pareto 최적성으로 판정합니다. 데이터 누수가 있는 leave-one-out(LOO) 평가는 주 실험에서 제외합니다.</p>
+<p><b>주요 결과.</b> LOO 기반 학계 벤치마크(Amazon Beauty)에서 eSASRec의 NDCG@10은 0.0523으로, ActionPiece의 보고치 0.0424보다 23% 높습니다. 시간 분할 기반의 현실적 벤치마크(ML-20M, Kion, BeerAdvocate)에서는 세 데이터셋 모두에서 Pareto 전선에 남은 모델이 eSASRec과 HSTU 둘뿐입니다. Kion에서는 LiGR을 추가하자 NDCG@10이 0.1497에서 0.1657로, Coverage@10이 0.0785에서 0.3003으로 올랐습니다.</p>
+<p><b>한계와 남는 질문.</b> 현실적 설정에서는 학계 벤치마크에서 보였던 "HSTU 대비 우위"가 재현되지 않았습니다. ML-20M의 NDCG만 보면 eSASRec(0.1563)이 HSTU(0.1872)보다 분명히 낮습니다. 데이터셋은 세 개뿐이고, BAc(정확도 외) 지표도 Coverage 하나뿐입니다. 지표끼리 상충한다는 이유로 통계 검정도 하지 않았습니다.</p>
+
+<h2>섹션별 상세 해설</h2>
+
+<h3>1. 서론과 예비 연구: SOTA 주장은 얼마나 믿을 만한가</h3>
+<p>SASRec(2018)과 BERT4Rec(2019)은 시퀀셜 추천의 표준 베이스라인입니다. 그런데 논문에 적힌 그대로 학습한 바닐라 버전은 최적이 아니라는 사실이 이미 잘 알려져 있습니다. SASRec의 BCE 손실을 음성 하나만 써서 학습하는 대신 sampled softmax나 gBCE를 쓰면 성능이 크게 오른다는 것이 대표적인 예입니다(#23 gSASRec, Klenitskiy &amp; Vasilev의 "Turning Dross Into Gold Loss").</p>
+<p>문제는 대부분의 신규 모델 논문이 여전히 바닐라 설정과 비교한다는 점입니다. 저자들은 이를 보이려고 먼저 예비 연구를 합니다. 흔히 쓰이는 LOO 평가 설정(S3Rec 논문 설정)에서 Amazon Beauty·Sports·Toys, ML-1M, ML-20M 다섯 데이터셋에 대해 SASRec+SS와 eSASRec을 학습하고, 최근 모델들이 <i>논문에 보고한</i> 수치와 나란히 놓습니다.</p>
+<p>Beauty에서는 두 SASRec 변형 모두 S3Rec, LSAN, DuoRec, CL4SRec, TIGER, ActionPiece 같은 최근 모델의 보고치를 넘었습니다. 바닐라 SASRec 보고치(Recall@10 0.061, NDCG@10 0.032)와 비교하면 eSASRec(0.093, 0.052)과의 차이는 훨씬 더 큽니다.</p>
+<p>이 결과에서 두 가지를 읽을 수 있습니다. 첫째, 강한 베이스라인을 쓰면 SOTA 순위가 크게 흔들립니다. 둘째, 그렇다면 LOO가 아닌 현실적 설정에서 어떤 모듈 조합이 진짜 강한지 따로 확인해야 합니다. 본 연구의 기여도 이 두 가지입니다. 하나는 DenseAA 학습 목표나 LiGR 층처럼 공개 데이터에서 검증된 적 없는 개선을 포함한 현실적 평가이고, 다른 하나는 eSASRec을 강한 베이스라인으로 제시하는 것입니다.</p>
+
+<h3>2. 관련 연구: 개선 기법의 지형</h3>
+<p>저자들은 기존 개선을 다음과 같이 분류합니다.</p>
+<ul>
+<li><b>손실.</b> 전체 카탈로그 softmax cross-entropy 대신 SS를 쓰는 방식과, SASRec의 BCE 대신 gBCE를 쓰는 방식이 있습니다.</li>
+<li><b>음성 샘플링.</b> uniform, in-batch(인기 아이템 쪽으로 치우침), logQ 보정, 그리고 두 방식을 비율로 섞는 하이브리드(PinnerFormer)가 있습니다.</li>
+<li><b>학습 목표.</b> SASRec의 shifted sequence, BERT4Rec의 masking이 기본이고, PinnerFormer가 제안한 Next Action, All Action, Dense All Action(DenseAA)이 추가됩니다.</li>
+<li><b>추천 전용 Transformer 층.</b> FuXi-α, LiGR, HSTU가 있습니다.</li>
+</ul>
+<p>평가 분할 방식도 짚습니다. LOO는 Transformer 추천 연구에서 지배적이지만, 테스트 상호작용이 시간상 학습 데이터보다 앞설 수 있어 시간 누수가 생깁니다(Hidasi &amp; Czapp, "Widespread Flaws in Offline Evaluation"). 그래서 주 실험은 전역 시간 분할로 합니다.</p>
+
+<h3>3. 방법론: 모듈식 관점과 eSASRec의 정의</h3>
+<p>여기서 SASRec과 BERT4Rec은 서로 다른 모델이 아니라 모듈 조합의 한 점으로 취급됩니다. SASRec은 "shifted sequence 목표 + PostLN 층 + BCE(음성 1개)"이고, BERT4Rec은 "MLM 목표 + 양방향 인코더 + 전체 카탈로그 softmax CE"입니다. 후보 선정 기준도 분명합니다. HuggingFace에 있는 아키텍처를 그대로 가져다 쓴 Transformers4Rec(#75)과 달리, 산업 A/B 테스트에서 성공이 보고된 기법(gSASRec, HSTU, FuXi-α, PinnerFormer, LiGR)만 후보로 씁니다.</p>
+<ul>
+<li><b>학습 목표</b>: Shifted Sequence, MLM, Next Action(마지막 상호작용 예측), All Action(홀드아웃 기간 안의 모든 상호작용 예측), DenseAA(슬라이딩 윈도 안의 상호작용을 조밀하게 예측).</li>
+<li><b>층 구조</b>: SASRec의 PostLN, LiGR.</li>
+<li><b>손실</b>: gBCE, SS.</li>
+<li><b>음성 샘플링</b>: uniform, in-batch, uniform+in-batch 혼합(MN), 선택적 logQ 보정.</li>
+</ul>
+<p><b>LiGR 층.</b> LinkedIn이 랭킹용으로 제안한 블록입니다. pre-norm을 쓰고, attention과 FFN의 출력 각각에 입력에서 계산한 시그모이드 게이트를 곱한 뒤 잔차로 더합니다.</p>
+\[ h_{j+1} = h_j + F(h_j) \times \sigma(h_j W) \]
+<p>\(h_j\)는 \(j\)번째 서브층에 들어가는 은닉 표현입니다. \(F\)는 multi-head attention 또는 feed-forward 서브층이고, pre-norm이므로 내부에서 먼저 정규화합니다. \(W\)는 게이트용 학습 가능한 선형 사상이고, \(\sigma\)는 시그모이드라 게이트 값이 0~1 사이입니다. \(\times\)는 원소별 곱입니다. 정리하면 입력 자신이 "이 서브층의 출력을 얼마나 반영할지"를 차원별로 정합니다.</p>
+<p>원논문에는 구현 세부가 없어서 저자들이 FFN에 SwiGLU 활성화를 택했습니다. pre-norm과 게이트 잔차는 일반적으로 깊은 망의 학습을 안정시키는 장치로 알려져 있습니다. 이 점은 뒤의 ML-20M-Large 결과와 연결됩니다.</p>
+<p><b>Sampled Softmax.</b> 정답 아이템 점수를 샘플링한 음성 \(K\)개의 점수와 함께 softmax에 넣어 cross-entropy를 계산합니다. 일반적인 형태는 다음과 같습니다.</p>
+\[ \mathcal{L}_{SS} = -\log \frac{\exp(s_{u,i^+})}{\exp(s_{u,i^+}) + \sum_{k=1}^{K} \exp(s_{u,i_k^-})} \]
+<p>\(s_{u,i}\)는 시퀀스 표현과 아이템 임베딩의 내적 점수이고, \(i^+\)는 실제 다음 아이템, \(i_k^-\)는 음성 샘플입니다. 실험에서는 \(K=256\)을 썼습니다. 저자들이 SS를 고른 이유는 성능이 gBCE와 비슷하면서도 더 널리 쓰이고, Pareto 측면에서 일관되게 효율적이었기 때문입니다.</p>
+<p>logQ 보정은 in-batch 음성처럼 샘플링 확률 \(q_i\)가 인기도에 비례할 때 점수에서 \(\log q_i\)를 빼 인기 편향을 되돌리는 기법입니다.</p>
+<p><b>eSASRec = SASRec 목표 + LiGR + SS.</b> 여기에 선택적으로 MN 샘플링을 더합니다. MN은 uniform 음성 일부를 in-batch 아이템으로 바꾸는 방식입니다. 그러면 인기 아이템이 음성으로 더 자주 등장해 점수가 깎이고, Coverage가 올라가는 대신 NDCG는 보통 떨어집니다. 즉 정확도와 개인화 사이의 균형을 조절하는 손잡이 역할을 합니다. timestamp 같은 추가 피처가 필요 없다는 점도 강조합니다. HSTU는 timestamp를 씁니다.</p>
+
+<h3>4. 실험 설정</h3>
+<p>연구 질문은 두 가지입니다. RQ1은 어떤 모듈 개선이 성능을 올리는지, RQ2는 어떤 조합을 기본 베이스라인으로 써야 하는지입니다.</p>
+<p><b>분할.</b> 테스트 창은 {14, 30, 60}일 중 전체 상호작용의 약 5%에 가장 가까운 것을 고릅니다. 그 결과 ML-20M과 BeerAdvocate는 60일, Kion은 14일이 됐습니다. 창 안의 상호작용은 테스트에, 그 이전은 학습에 씁니다. 학습에 없던 사용자·아이템이 포함된 테스트 상호작용은 제외합니다.</p>
+<p>검증 폴드는 학습 데이터에서 LOO로 만듭니다. 검증까지 시간 분할로 하면 학습 데이터가 더 줄어 테스트 성능이 나빠졌기 때문이고, LOO로 튜닝해도 최종 하이퍼파라미터에는 거의 영향이 없었다고 확인했습니다.</p>
+<p><b>데이터셋</b>(사용자 2-core, 아이템 5-core 필터링 후):</p>
+<table>
+<tr><th>데이터셋</th><th>사용자</th><th>아이템</th><th>상호작용</th><th>평균 길이</th></tr>
+<tr><td>ML-20M</td><td>138,493</td><td>26,744</td><td>20,000,263</td><td>144.4</td></tr>
+<tr><td>Kion</td><td>606,743</td><td>10,266</td><td>5,109,907</td><td>8.4</td></tr>
+<tr><td>BeerAdvocate</td><td>22,679</td><td>22,264</td><td>1,498,969</td><td>66.1</td></tr>
+</table>
+<p>Kion은 MTS의 온라인 영화 서비스 데이터로, 평점이 아닌 암묵적 피드백입니다. BeerAdvocate는 흔히 쓰이는 Amazon 리뷰 데이터보다 시퀀스가 훨씬 길어서 포함했습니다.</p>
+<p><b>베이스라인.</b> 산업용 SOTA로 HSTU와 FuXi-α를 쓰고, 둘 다 원저자 구현을 사용했습니다. 여기에 SASRec+SS, 바닐라 SASRec(BCE, 음성 1개), 학습 마지막 7일 인기 아이템을 추천하는 Popular-7-days가 더해집니다.</p>
+<p><b>구현.</b> SASRec·BERT4Rec 백본은 RecTools(MTS 오픈소스) PyTorch 구현을 쓰고, 모듈 변경은 그 위에 직접 구현했습니다. 하이퍼파라미터는 SASRec+SS로 먼저 튜닝합니다. 탐색 범위는 hidden {50, 64, 128, 256}, 블록 {1, 2, 4}, 헤드 {1, 2, 4, 8}, dropout {0.1, 0.2, 0.3, 0.5}입니다. 이후 모든 변형과 HSTU·FuXi-α에 같은 공통 값을 고정해 쓰고, 변형마다 고유한 파라미터(예: All Action의 시간 창)만 따로 튜닝합니다.</p>
+<p>최종 값은 세 데이터셋 모두 임베딩 256, 음성 256, 학습률 0.001, FFN 배수 4(LiGR)입니다. 데이터셋별로는 블록 수 4/2/4, 최대 길이 200/50/100(ML-20M/Kion/BeerAdvocate 순)입니다. 배치 128에 Adam을 썼습니다. 체크포인트는 Recall이 아닌 검증 손실로 고르는데, BAc 품질도 함께 보기 위해서입니다.</p>
+<p><b>지표.</b> NDCG@10(정확도)과 Coverage@10(추천 목록 전체에 등장한 아이템 비율, 전역 다양성)을 보고, 둘에 대한 Pareto 최적 여부를 표시합니다.</p>
+
+<h3>5. 결과 (RQ1: 모듈별 효과)</h3>
+<p>표 2의 핵심 행을 추렸습니다(N = NDCG@10, C = Coverage@10, ✓ = Pareto 전선).</p>
+<table>
+<tr><th>모델</th><th>ML-20M N / C</th><th>Kion N / C</th><th>Beer N / C</th></tr>
+<tr><td>SASRec 바닐라</td><td>0.1192 / 0.0829</td><td>0.1389 / 0.113</td><td>0.0222 / 0.0078</td></tr>
+<tr><td>HSTU</td><td>0.1872 / 0.0535 ✓</td><td>0.1694 / 0.2110 ✓</td><td>0.0473 / 0.1942 ✓</td></tr>
+<tr><td>FuXi-α</td><td>0.1883 / 0.0513 ✓</td><td>0.1647 / 0.2319</td><td>0.0472 / 0.1904</td></tr>
+<tr><td>SASRec+SS</td><td>0.1527 / 0.0913 ✓</td><td>0.1497 / 0.0785</td><td>0.0381 / 0.0079</td></tr>
+<tr><td><b>eSASRec</b></td><td>0.1563 / 0.0889 ✓</td><td>0.1657 / 0.3003 ✓</td><td>0.0650 / 0.0771 ✓</td></tr>
+<tr><td>+Mixed-0.6</td><td>0.1248 / 0.1076 ✓</td><td>0.1475 / 0.4049 ✓</td><td>0.0606 / 0.0746</td></tr>
+<tr><td>DenseAA+LiGR+SS</td><td>0.1668 / 0.0657 ✓</td><td>0.1638 / 0.1906</td><td>0.0635 / 0.0354</td></tr>
+</table>
+<p><b>학습 목표.</b> Shifted Sequence를 바꿔서 크게 나아진 경우는 없었습니다. 여러 데이터셋에서 Pareto 전선에 남은 대안 목표가 없습니다. DenseAA는 ML-20M에서만 비슷한 수준(0.1668)이었고, All Action·Next Action·BERT4Rec(MLM)+LiGR+SS는 일관되게 뒤처졌습니다.</p>
+<p><b>손실.</b> SASRec+SS는 바닐라 SASRec보다 NDCG와 Coverage가 모두 높습니다. SS를 gBCE-0.75로 바꾸면 세 데이터셋 중 두 곳에서 정확도-다양성 균형을 조절하는 손잡이로 쓸 수 있습니다. 다만 BeerAdvocate에서는 Pareto 전선에서 살짝 밀려납니다.</p>
+<p><b>층 구조.</b> ML-20M에서는 LiGR을 넣어도 차이가 작습니다(0.1527 → 0.1563). 반면 Kion과 BeerAdvocate에서는 크게 좋아집니다. Kion의 경우 Coverage가 약 3.8배가 됐고, 본문은 NDCG 약 9%, Coverage 280% 증가로 요약합니다. BeerAdvocate에서는 NDCG가 0.0381에서 0.0650으로 올랐습니다.</p>
+<p><b>음성 샘플링.</b> in-batch 비중을 넣거나 늘리면 대체로 NDCG는 내려가고 Coverage는 올라갑니다. 순수 in-batch는 Kion에서 Coverage 0.6055로 Pareto 전선에 있지만, ML-20M에서는 NDCG가 0.0020으로 사실상 무너집니다. logQ 보정을 켤지와 혼합 비율에 따라 최종 균형이 크게 달라집니다. 세부 결과는 저장소에 있습니다.</p>
+
+<h3>6. 결과 (RQ2: 어떤 조합을 쓸까)</h3>
+<p>세 데이터셋 모두에서 Pareto 전선에 남은 것은 SASRec+LiGR+SS와 HSTU 두 모델뿐입니다. FuXi-α와 SASRec+LiGR+gBCE는 일부 데이터셋에서 아주 약간 밀립니다. 그래서 저자들은 SASRec+LiGR+SS를 eSASRec이라 이름 붙이고 학계·산업 실험의 기본 베이스라인으로 권합니다. Pareto 전선에는 항상 MN 변형이 하나쯤 있으므로, MN은 어떤 모델에든 선택적으로 붙일 옵션으로 제안합니다.</p>
+<p>해석에서 주의할 점이 있습니다. eSASRec이 Pareto 전선에 있다는 말이 "모든 지표에서 이긴다"는 뜻은 아닙니다. ML-20M에서는 NDCG가 HSTU보다 약 0.03 낮지만 Coverage가 높아서 전선에 남았습니다. BeerAdvocate에서는 거꾸로 NDCG가 높고 Coverage가 낮습니다.</p>
+<p>저자들도 현실적 설정에서는 학계 벤치마크의 "HSTU 대비 우위"가 확인되지 않았다고 분명히 씁니다. 이 논문이 전하려는 메시지는 "평가 프로토콜이 결론을 바꾼다"는 것입니다.</p>
+
+<h3>7. 부록: 예비 연구 상세</h3>
+<p>부록 표들에서는 HSTU, FuXi-α, SASRec+SS, eSASRec을 데이터셋별로 같은 하이퍼파라미터로 다시 학습했습니다. Amazon 세 데이터셋에서는 SASRec+SS와 eSASRec이 비슷하고(예: Beauty N@10 0.053 vs 0.052), 둘 다 직접 재학습한 HSTU·FuXi-α보다 높습니다.</p>
+<p>MovieLens(LOO)에서는 순서가 바뀝니다. ML-20M에서 FuXi-α(N@10 0.212) &gt; HSTU(0.203) ≈ eSASRec(0.197) &gt; SASRec+SS(0.183)입니다.</p>
+<p>가장 흥미로운 것은 8층으로 키운 ML-20M-Large 설정입니다. SASRec+SS는 Recall@10이 0.047로 무너졌지만, eSASRec은 0.346(N@10 0.211)으로 HSTU·FuXi-α와 같은 수준을 유지했습니다. 논문이 따로 분석하지는 않지만, LiGR의 pre-norm과 게이트가 깊은 모델의 학습을 안정시킨 것으로 읽을 수 있습니다.</p>
+
+<h3>8. 결론과 향후 과제</h3>
+<p>결론은 "SASRec 목표 + LiGR + SS"가 단순하면서도 강한 기준선이라는 것입니다. 구현, 평가 코드, 전처리된 데이터와 분할을 모두 공개했습니다. 향후 과제로는 더 큰 데이터셋과 다른 모듈 조합으로의 확장, 그리고 Coverage 외에 Diversity·Serendipity·Novelty 같은 BAc 지표의 추가를 꼽습니다.</p>
+
+<h3>읽고 나서 생각할 점</h3>
+<ul>
+<li><b>실무 의미.</b> 새 시퀀셜 모델을 사내에 들여올지 판단할 때는 바닐라 SASRec 대비 수치만 보면 안 됩니다. 최소한 SASRec+SS, 가능하면 eSASRec과 비교해야 합니다. 그리고 시간 분할로 평가해야 합니다.</li>
+<li><b>MN 샘플링.</b> MN은 정확도와 다양성을 맞바꾸는 손잡이입니다. 서비스 KPI가 탐색이나 롱테일 노출을 중시한다면 이 비율이 층 구조만큼 중요할 수 있습니다.</li>
+<li><b>결과의 범위.</b> 결과는 세 데이터셋과 단일 지표 쌍에 한정됩니다. 통계 검정이 없어서 0.00x 수준의 차이는 잡음일 수 있습니다.</li>
+</ul>
+
+<h2>용어·배경 정리</h2>
+<p><b>SASRec.</b> 인과(causal) 마스크를 쓴 Transformer 디코더로 다음 아이템을 예측하는 시퀀셜 추천 모델입니다. 원래는 시퀀스를 한 칸 민 타깃(shifted sequence)에 대해 음성 1개 BCE로 학습합니다.</p>
+<p><b>BERT4Rec / MLM.</b> 양방향 인코더로 시퀀스 중간의 가려진 아이템을 맞히는 masked language modeling 목표를 씁니다. 잘 튜닝하면 SASRec과의 우열이 뒤집힌다는 재현 연구가 많습니다.</p>
+<p><b>Sampled Softmax(SS).</b> 전체 카탈로그 대신 샘플링한 음성 몇백 개로 softmax를 근사하는 손실입니다. 음성이 많을수록 전체 softmax에 가까워지고, 순위 지표와 잘 맞습니다.</p>
+<p><b>gBCE.</b> gSASRec(#23)이 제안한 일반화 BCE입니다. 음성 샘플링 때문에 생기는 과신(overconfidence)을 보정하는 파라미터를 둬서, 많은 음성을 쓰면서도 BCE 구조를 유지합니다.</p>
+<p><b>In-batch 음성과 logQ 보정.</b> 같은 배치의 다른 사용자 정답 아이템을 음성으로 재활용하면 계산이 싸지만, 인기 아이템이 음성으로 과다하게 뽑힙니다. 점수에서 \(\log q_i\)(샘플링 확률의 로그)를 빼서 이 편향을 바로잡는 것이 logQ 보정입니다.</p>
+<p><b>Mixed Negative Sampling(MN).</b> uniform 음성과 in-batch 음성을 일정 비율로 섞는 방식으로, Google 투타워 연구와 PinnerFormer에서 쓰였습니다. 비율이 정확도와 다양성의 균형을 정합니다.</p>
+<p><b>LiGR.</b> LinkedIn이 제안한 추천용 Transformer 블록입니다. pre-norm과 시그모이드 게이트 잔차가 특징입니다.</p>
+<p><b>HSTU / FuXi-α.</b> 각각 Meta와 Huawei 연구진이 제안한 대규모 생성형 시퀀셜 추천 아키텍처입니다. 포인트와이즈 attention, 시간·위치 정보 결합, 특징 상호작용 강화 같은 변형을 씁니다.</p>
+<p><b>LOO vs 전역 시간 분할.</b> LOO는 사용자마다 마지막 상호작용을 테스트로 떼어 냅니다. 그래서 어떤 사용자의 테스트 시점이 다른 사용자의 학습 데이터보다 앞설 수 있는 시간 누수가 생깁니다. 전역 시간 분할은 하나의 시점을 기준으로 전후를 나누므로 실제 배포 상황과 더 가깝습니다.</p>
+<p><b>Pareto 최적성.</b> 두 지표(여기서는 NDCG와 Coverage) 모두에서 자신보다 낫거나 같은 다른 모델이 없으면 Pareto 전선 위에 있다고 합니다. 단일 승자가 아니라 "버릴 이유가 없는 후보들의 집합"을 고르는 기준입니다.</p>
+
+<h2>이해도 점검 질문</h2>
+<ol class="q">
+<li>(사실·객관식) eSASRec의 구성은? ① MLM + LiGR + gBCE ② Shifted Sequence + LiGR + Sampled Softmax ③ DenseAA + PostLN + SS ④ Shifted Sequence + HSTU 층 + BCE
+<details><summary>정답 보기</summary>②. SASRec의 Shifted Sequence 학습 목표에 LiGR 층과 SS 손실을 더한 조합이고, Mixed Negative 샘플링은 선택 사항입니다.</details></li>
+<li>(사실·서술형) 주 실험에 쓴 세 데이터셋과 각 테스트 창 길이는?
+<details><summary>정답 보기</summary>ML-20M(60일), Kion(14일), BeerAdvocate(60일)입니다. {14, 30, 60}일 중 전체 상호작용의 약 5%에 가장 가까운 창을 골랐습니다.</details></li>
+<li>(사실·객관식) 예비 연구의 "23% 개선"은 무엇과 비교한 것인가? ① HSTU, ML-20M Recall@10 ② ActionPiece, Amazon Beauty NDCG@10 ③ 바닐라 SASRec, Kion NDCG@10 ④ TIGER, Sports Recall@10
+<details><summary>정답 보기</summary>②. Beauty에서 eSASRec의 NDCG@10 0.0523을 ActionPiece 논문의 보고치 0.0424와 비교한 값입니다. LOO 기반 학계 설정이라는 점에 주의해야 합니다.</details></li>
+<li>(원리·서술형) LiGR 식 \(h_{j+1} = h_j + F(h_j)\times\sigma(h_jW)\)에서 게이트 \(\sigma(h_jW)\)는 어떤 역할을 하며, 일반 PostLN 잔차와 무엇이 다른가?
+<details><summary>정답 보기</summary>입력에서 계산한 0~1 사이의 차원별 가중치로, 서브층 출력을 잔차 경로에 얼마나 섞을지 조절합니다. PostLN은 잔차를 더한 뒤 정규화하지만, LiGR은 pre-norm이라 정규화를 서브층 안에서 먼저 하고 잔차 경로는 그대로 둡니다. 그래서 깊은 망에서도 신호가 잘 전달됩니다.</details></li>
+<li>(원리·객관식) in-batch 음성의 비중을 늘렸을 때 전형적으로 나타난 변화는? ① NDCG↑ Coverage↑ ② NDCG↓ Coverage↑ ③ NDCG↑ Coverage↓ ④ 변화 없음
+<details><summary>정답 보기</summary>②. 인기 아이템이 음성으로 자주 뽑혀 점수가 깎이므로 추천이 롱테일로 퍼집니다. 그만큼 정확도는 대체로 떨어집니다.</details></li>
+<li>(원리·서술형) 검증 폴드는 LOO로 만들고 테스트는 시간 분할로 한 이유는? 이 선택이 결론을 흔들 위험은 없는가?
+<details><summary>정답 보기</summary>검증까지 시간 분할로 하면 학습 데이터에서 빠지는 상호작용이 늘어 테스트 성능이 나빠졌기 때문입니다. 저자들은 LOO 튜닝이 같은 모델 계열 안에서 최종 파라미터에 거의 영향을 주지 않았다고 확인했습니다. 테스트 자체는 누수 없는 시간 분할이므로 최종 비교의 공정성은 유지됩니다.</details></li>
+<li>(해석·서술형) ML-20M에서 eSASRec의 NDCG@10(0.1563)은 HSTU(0.1872)보다 낮은데도 Pareto 전선에 있다. 어떻게 가능한가?
+<details><summary>정답 보기</summary>Coverage@10이 0.0889로 HSTU(0.0535)보다 높기 때문입니다. 두 지표 모두에서 eSASRec보다 나은 모델이 없으면 Pareto 최적입니다. 따라서 이 결과는 "HSTU보다 정확하다"가 아니라 "다른 균형점에 있는 버릴 수 없는 후보"라는 뜻입니다.</details></li>
+<li>(해석·서술형) 8층 ML-20M-Large 설정에서 SASRec+SS와 eSASRec의 결과 차이는 무엇을 시사하는가?
+<details><summary>정답 보기</summary>SASRec+SS는 Recall@10 0.047로 무너졌지만 eSASRec은 0.346으로 HSTU·FuXi-α 수준을 유지했습니다. 기존 PostLN 층으로는 깊게 쌓기 어렵고, LiGR의 pre-norm과 게이트가 규모를 키울 때 안정성을 준다고 해석할 수 있습니다. 논문이 직접 원인을 분석하지는 않았습니다.</details></li>
+<li>(비판·서술형) 이 논문의 평가 설계에서 결론의 일반화를 제약하는 요소를 두 가지 이상 들어 보라.
+<details><summary>정답 보기</summary>데이터셋이 세 개뿐이고, BAc 지표가 Coverage 하나입니다. 통계 검정을 하지 않았습니다. 하이퍼파라미터를 SASRec+SS 기준으로 튜닝해 모든 모델에 고정했으므로 HSTU·FuXi-α에는 불리했을 수 있습니다. 성능이 떨어진 조합은 표에서 생략했습니다. 온라인 A/B 검증도 없습니다.</details></li>
+<li>(적용·서술형) 사내 시퀀셜 추천 모델 교체를 검토 중이다. 이 논문을 바탕으로 오프라인 평가 프로토콜을 어떻게 설계하겠는가?
+<details><summary>정답 보기</summary>예시 답안입니다. (1) 전역 시간 분할로 최근 N일을 테스트로 둡니다. (2) 바닐라가 아닌 eSASRec(또는 SASRec+SS)을 기준선으로 같은 예산으로 튜닝합니다. (3) NDCG 같은 정확도와 Coverage·새로움 같은 BAc 지표를 함께 보고 Pareto 전선으로 비교합니다. (4) MN 비율을 서비스 목표에 맞는 손잡이로 스윕합니다. (5) 여러 시드로 분산을 확인한 뒤 A/B로 넘어갑니다.</details></li>
+</ol>
+
+<h2>함께 보면 좋은 논문</h2>
+<ul>
+<li><b>#23</b> <a href="023-gsasrec-overconfidence-negative-sampling.html">gSASRec: Reducing Overconfidence in Sequential Recommendation Trained with Negative Sampling</a> — 이 논문이 비교한 gBCE 손실의 원전입니다. 공저자 Petrov가 같습니다.</li>
+<li><b>#75</b> <a href="075-transformers4rec.html">Transformers4Rec: Bridging the Gap between NLP and Sequential / Session-Based Recommendation</a> — 이 논문이 따른 "모듈식 관점"의 출발점입니다.</li>
+<li><b>#9</b> <a href="009-are-we-really-making-progress.html">Are We Really Making Much Progress?</a> — 약한 베이스라인과 과장된 SOTA 주장이라는 같은 문제의식을 다룬 고전입니다.</li>
+<li><b>#84</b> <a href="084-scaling-law-large-sequential-rec.html">Scaling Law of Large Sequential Recommendation Models</a> — 시퀀셜 Transformer를 깊게 키울 때의 안정성 문제로, ML-20M-Large 결과와 연결됩니다.</li>
+<li><b>#204</b> Correcting the LogQ Correction: Revisiting Sampled Softmax for Large-Scale Retrieval (Yandex, 예정) — SS와 logQ 보정을 더 깊이 다룹니다.</li>
+</ul>
+
+</main>
+</body>
+</html>
